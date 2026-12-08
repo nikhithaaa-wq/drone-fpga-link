@@ -1,0 +1,3057 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Low-Latency Fused EO/Thermal Video Downlink</title>
+<style>
+@page { size: A4; margin: 20mm 17mm 20mm 17mm;
+  @bottom-left { content: "Low-Latency Fused EO/Thermal Video Downlink  |  v1.0 (Draft for review)"; font-size: 7.5pt; color: #8a8f98; }
+  @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 7.5pt; color: #8a8f98; } }
+@page cover { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
+body { font-family: "DejaVu Sans", sans-serif; font-size: 9.3pt; line-height: 1.45; color: #1d2733; }
+.cover { page: cover; height: 297mm; background: linear-gradient(160deg, #1f3b5c 0%, #2f6fb0 70%, #1b9e8f 100%);
+  color: white; padding: 55mm 20mm 0 20mm; box-sizing: border-box; page-break-after: always; }
+.cover .tag { letter-spacing: 3px; font-size: 9pt; opacity: .85; text-transform: uppercase; }
+.cover h1 { font-size: 27pt; line-height: 1.15; margin: 8mm 0 5mm 0; border: none; color: white; page-break-before: avoid; }
+.cover .sub { font-size: 12.5pt; opacity: .95; max-width: 150mm; }
+.cover table { margin-top: 45mm; color: white; border: none; width: 120mm; }
+.cover td { border: none; border-bottom: 1px solid rgba(255,255,255,.3); padding: 2.2mm 0; background: none !important; }
+.cover td:first-child { opacity: .75; width: 40mm; }
+.toc { page-break-after: always; }
+.toc h2 { border: none; }
+.toc ul { list-style: none; padding-left: 0; } .toc ul ul { padding-left: 6mm; }
+.toc li { margin: 1.2mm 0; } .toc a { color: #1d2733; text-decoration: none; }
+.toc > ul > li > a { font-weight: bold; }
+.toc a::after { content: leader('.') target-counter(attr(href), page); color: #8a8f98; }
+h1 { font-size: 16pt; color: #1f3b5c; border-bottom: 2px solid #1b9e8f; padding-bottom: 2mm; margin-top: 0; page-break-before: always; }
+h2 { font-size: 12pt; color: #2f6fb0; margin-top: 6mm; page-break-after: avoid; }
+h3 { font-size: 10.5pt; color: #1f3b5c; page-break-after: avoid; }
+p, li { text-align: justify; }
+table { border-collapse: collapse; width: 100%; margin: 3mm 0 4mm 0; font-size: 8.2pt; page-break-inside: auto; }
+th { background: #1f3b5c; color: white; text-align: left; padding: 1.6mm 2mm; }
+td { border-bottom: 1px solid #dde3ea; padding: 1.4mm 2mm; vertical-align: top; }
+tr:nth-child(even) td { background: #f5f8fb; }
+tr { page-break-inside: avoid; }
+figure { margin: 4mm 0 5mm 0; text-align: center; page-break-inside: avoid; }
+figure img { max-width: 100%; max-height: 120mm; }
+figcaption { font-size: 8pt; color: #5a6573; font-style: italic; margin-top: 1.5mm; }
+blockquote { border-left: 4px solid #e0782b; background: #fff6ee; margin: 4mm 0; padding: 2mm 4mm; }
+pre { background: #f4f6f9; border: 1px solid #dde3ea; border-left: 3px solid #2f6fb0; padding: 2mm 3mm; font-size: 6.8pt; line-height: 1.3; white-space: pre-wrap; word-wrap: break-word; }
+pre code { background: none; padding: 0; font-size: 6.8pt; }
+h3.file { font-family: "DejaVu Sans Mono", monospace; font-size: 9pt; color: #1b9e8f; margin-top: 5mm; }
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 8pt; background: #eef2f6; padding: 0 1mm; border-radius: 2px; }
+hr { display: none; }
+</style></head><body><div class="cover"><div class="tag">Technical Design Report</div><h1 id="cover">Low-Latency Fused EO/Thermal Video Downlink</h1>
+<div class="sub">Kria K26 (KV260) + Raspberry Pi 5 — Design, Environmental Analysis, Build Process and Expected Results</div><table>
+<tr><td>Document</td><td>TDR-EOIR-LINK-001</td></tr><tr><td>Version</td><td>1.0 (Draft for review)</td></tr>
+<tr><td>Date</td><td>08 December 2026</td></tr><tr><td>Platform</td><td>AMD Kria K26 SOM / KV260, Raspberry Pi 5 / CM5</td></tr>
+<tr><td>Classification</td><td>Internal — Engineering</td></tr></table></div><div class="toc"><h2>Contents</h2><div class="toc">
+<ul>
+<li><a href="#1-executive-summary">1. Executive Summary</a></li>
+<li><a href="#2-scope-and-objectives">2. Scope and Objectives</a><ul>
+<li><a href="#21-objectives">2.1 Objectives</a></li>
+<li><a href="#22-out-of-scope">2.2 Out of scope</a></li>
+<li><a href="#23-requirements">2.3 Requirements</a></li>
+</ul>
+</li>
+<li><a href="#3-baseline-existing-tri-modal-eoir-platform">3. Baseline: Existing Tri-Modal EO/IR Platform</a></li>
+<li><a href="#4-system-architecture">4. System Architecture</a><ul>
+<li><a href="#41-overview">4.1 Overview</a></li>
+<li><a href="#42-choice-of-the-network-camera">4.2 Choice of the "network camera"</a></li>
+<li><a href="#43-data-flow-and-timing">4.3 Data flow and timing</a></li>
+</ul>
+</li>
+<li><a href="#5-fpga-design">5. FPGA Design</a><ul>
+<li><a href="#51-modified-pl-datapath">5.1 Modified PL datapath</a></li>
+<li><a href="#52-new-and-modified-ip">5.2 New and modified IP</a></li>
+<li><a href="#53-fusion-algorithm">5.3 Fusion algorithm</a></li>
+<li><a href="#54-resource-budget">5.4 Resource budget</a></li>
+<li><a href="#55-memory-bandwidth">5.5 Memory bandwidth</a></li>
+<li><a href="#56-vcu-configuration-low-latency-profile">5.6 VCU configuration (low-latency profile)</a></li>
+</ul>
+</li>
+<li><a href="#6-software-design">6. Software Design</a><ul>
+<li><a href="#61-kria-a53-linux">6.1 Kria (A53, Linux)</a></li>
+<li><a href="#62-raspberry-pi-5-cm5">6.2 Raspberry Pi 5 / CM5</a></li>
+<li><a href="#63-link-adaptation-state-machine">6.3 Link-adaptation state machine</a></li>
+<li><a href="#64-ground-control-station">6.4 Ground Control Station</a></li>
+</ul>
+</li>
+<li><a href="#7-communication-link-design">7. Communication Link Design</a><ul>
+<li><a href="#71-link-budget">7.1 Link budget</a></li>
+<li><a href="#72-multipath-and-reflections">7.2 Multipath and reflections</a></li>
+<li><a href="#73-fresnel-zone-clearance">7.3 Fresnel-zone clearance</a></li>
+<li><a href="#74-receive-diversity">7.4 Receive diversity</a></li>
+<li><a href="#75-forward-error-correction-vs-retransmission">7.5 Forward error correction vs retransmission</a></li>
+<li><a href="#76-codec-and-bitrate">7.6 Codec and bitrate</a></li>
+</ul>
+</li>
+<li><a href="#8-environmental-and-operational-threat-analysis">8. Environmental and Operational Threat Analysis</a><ul>
+<li><a href="#81-radio-frequency-environment">8.1 Radio-frequency environment</a></li>
+<li><a href="#82-climatic-environment">8.2 Climatic environment</a></li>
+<li><a href="#83-temperature-compliance-of-selected-parts">8.3 Temperature compliance of selected parts</a></li>
+<li><a href="#84-mechanical-environment">8.4 Mechanical environment</a></li>
+<li><a href="#85-scene-and-sensor-effects">8.5 Scene and sensor effects</a></li>
+<li><a href="#86-ground-control-station-environment">8.6 Ground Control Station environment</a></li>
+<li><a href="#87-programme-regulatory-and-security-factors">8.7 Programme, regulatory and security factors</a></li>
+</ul>
+</li>
+<li><a href="#9-build-process">9. Build Process</a><ul>
+<li><a href="#91-step-by-step-procedure">9.1 Step-by-step procedure</a></li>
+<li><a href="#92-schedule">9.2 Schedule</a></li>
+<li><a href="#93-toolchain">9.3 Toolchain</a></li>
+</ul>
+</li>
+<li><a href="#10-verification-and-test-plan">10. Verification and Test Plan</a><ul>
+<li><a href="#101-test-configuration">10.1 Test configuration</a></li>
+<li><a href="#102-glass-to-glass-latency-method">10.2 Glass-to-glass latency method</a></li>
+<li><a href="#103-test-cases">10.3 Test cases</a></li>
+</ul>
+</li>
+<li><a href="#11-results">11. Results</a><ul>
+<li><a href="#111-results-obtained-to-date-measured">11.1 Results obtained to date (Measured)</a></li>
+<li><a href="#112-projected-latency-projected-monte-carlo">11.2 Projected latency (Projected, Monte-Carlo)</a></li>
+<li><a href="#113-projected-behaviour-under-adverse-conditions-projected-simulation">11.3 Projected behaviour under adverse conditions (Projected, simulation)</a></li>
+<li><a href="#114-projected-frame-rate-and-resolution">11.4 Projected frame rate and resolution</a></li>
+<li><a href="#115-summary-of-expected-outcomes">11.5 Summary of expected outcomes</a></li>
+</ul>
+</li>
+<li><a href="#12-risk-register">12. Risk Register</a></li>
+<li><a href="#13-bill-of-materials-prototype-flight">13. Bill of Materials (prototype → flight)</a></li>
+<li><a href="#14-conclusions">14. Conclusions</a></li>
+<li><a href="#appendix-a-model-assumptions">Appendix A – Model Assumptions</a></li>
+<li><a href="#appendix-b-glossary">Appendix B – Glossary</a></li>
+<li><a href="#appendix-c-references">Appendix C – References</a></li>
+<li><a href="#appendix-d-raw-model-outputs">Appendix D – Raw Model Outputs</a></li>
+<li><a href="#appendix-e-repository-readme-and-quick-start">Appendix E – Repository README and Quick Start</a><ul>
+<li><a href="#low-latency-thermal-visible-fusion-downlink-fpga-raspberry-pi-5">Low-Latency Thermal + Visible Fusion Downlink (FPGA + Raspberry Pi 5)</a></li>
+</ul>
+</li>
+<li><a href="#appendix-f-prototype-source-code-listings">Appendix F – Prototype Source Code Listings</a><ul>
+<li><a href="#hls-fusion-kernel">HLS fusion kernel</a></li>
+<li><a href="#air-side-kria-k26-raspberry-pi-5">Air side (Kria K26 / Raspberry Pi 5)</a></li>
+<li><a href="#ground-control-station">Ground Control Station</a></li>
+<li><a href="#documentation-tooling">Documentation tooling</a></li>
+</ul>
+</li>
+</ul>
+</div>
+</div><h1 id="1-executive-summary">1. Executive Summary</h1>
+<p>This document describes the design, environmental threat analysis, mitigation strategy, build process, verification plan and expected results for a <strong>low-latency, high-frame-rate EO + thermal fused video downlink</strong>. The system runs on the <strong>AMD Kria K26 SOM</strong> (prototyped on the <strong>KV260 Vision AI Starter Kit</strong>), with a <strong>Raspberry Pi 5 / CM5</strong> as companion computer. It reuses the existing <em>Tri-Modal EO/IR Target Acquisition Platform</em> (<code>dualcam_dpu_v30</code> overlay). One EO camera and the FLIR Boson thermal camera are retained. The browser MJPEG stream is replaced with a <strong>hardware H.264/H.265 encoder (VCU)</strong> feeding a <strong>forward-error-corrected (FEC) radio link</strong> to the Ground Control Station (GCS).</p>
+<p><strong>Key findings</strong></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Finding</th>
+<th>Basis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>The design is projected to fit in the remaining FPGA resources.</strong> The VCU is a hardened block. The new logic (thermal reader, fusion, VCU wrapper) needs an estimated 10–17 k LUTs, against 28.8 k safely usable.</td>
+<td>Utilisation report of <code>dualcam_dpu_v30</code> (§5.4)</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>Block RAM is the tightest resource</strong> at 81.6 % now and an estimated 84–89 % after the change. It is manageable by placing buffers in UltraRAM/LUTRAM and removing the unused camera pipeline.</td>
+<td>§5.4, Fig. 8</td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>Glass-to-glass latency is projected to fall from ~160 ms (p50) to ~47 ms (p50)</strong>, and <strong>delivered resolution and frame rate rise from 640×360 at 20–30 fps to 1080p30 / 720p60 (EO) and 60 Hz (thermal)</strong>.</td>
+<td>Monte-Carlo model (§11)</td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>The dominant environmental threats are RF</strong>: multipath, Fresnel blockage, interference and antenna nulls. Weather affects the link mainly through temperature, icing and power, not through 5.8 GHz attenuation.</td>
+<td>§8</td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>FEC + receive diversity + adaptive bitrate with a short transmit queue</strong> keeps the frame rate at the target through simulated deep fades. In the same simulation, a fixed-bitrate Wi-Fi-style link stalls (59.8 vs 33.7 fps average; p95 latency 47 ms vs &gt;1 s).</td>
+<td>Simulation (§11.3)</td>
+</tr>
+<tr>
+<td>6</td>
+<td><strong>The KV260 kit uses a commercial-grade K26 (0–85 °C Tj) and the Raspberry Pi 5 board is rated about 0–50 °C ambient.</strong> Neither suits extreme-climate flight. The flight build must use the <strong>industrial K26 (−40 to 100 °C Tj)</strong> and a <strong>Pi CM5</strong> on a custom carrier.</td>
+<td>§8.3, Fig. 19</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Status of evidence.</strong> Sections marked <strong>Measured</strong> contain results obtained on the bench. Sections marked <strong>Projected</strong> are derived from analytical models and simulations whose assumptions are stated, and they must be confirmed by the test campaign in §10.</p>
+</blockquote>
+<hr />
+<h1 id="2-scope-and-objectives">2. Scope and Objectives</h1>
+<h2 id="21-objectives">2.1 Objectives</h2>
+<ol>
+<li>Deliver fused EO + thermal video from the aircraft to the GCS with the <strong>minimum achievable glass-to-glass latency</strong> (target ≤ 80 ms p95).</li>
+<li>Raise the <strong>delivered frame rate and resolution</strong> (target ≥ 30 fps at 1080p EO, ≥ 60 fps at 720p EO / thermal).</li>
+<li>Maintain usable video under <strong>adverse environmental conditions</strong>: multipath, interference, extreme temperatures, precipitation, dust and vibration.</li>
+<li>Reuse the existing Kria K26 platform, AI pipeline and switching logic wherever possible.</li>
+</ol>
+<h2 id="22-out-of-scope">2.2 Out of scope</h2>
+<p>Flight-control software, weapons or payload release functions, and certification activities. Certification-relevant test methods are referenced in §10.</p>
+<h2 id="23-requirements">2.3 Requirements</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Target</th>
+<th>Verification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PR-01</td>
+<td>Glass-to-glass latency, nominal link</td>
+<td>≤ 60 ms p50, ≤ 80 ms p95</td>
+<td>Test T-01</td>
+</tr>
+<tr>
+<td>PR-02</td>
+<td>Glass-to-glass latency, degraded link (10 % loss)</td>
+<td>≤ 100 ms p95</td>
+<td>T-03</td>
+</tr>
+<tr>
+<td>PR-03</td>
+<td>Delivered frame rate (fused stream)</td>
+<td>≥ 30 fps 1080p or ≥ 60 fps 720p</td>
+<td>T-02</td>
+</tr>
+<tr>
+<td>PR-04</td>
+<td>Frames corrupted or dropped, nominal link</td>
+<td>≤ 0.1 %</td>
+<td>T-02</td>
+</tr>
+<tr>
+<td>PR-05</td>
+<td>Recovery after a 2 s link outage</td>
+<td>≤ 0.5 s to clean picture</td>
+<td>T-04</td>
+</tr>
+<tr>
+<td>PR-06</td>
+<td>Codec</td>
+<td>H.264 and H.265, selectable</td>
+<td>Inspection</td>
+</tr>
+<tr>
+<td>EN-01</td>
+<td>Operating temperature (air unit)</td>
+<td>−30 °C to +55 °C ambient</td>
+<td>T-06, T-07</td>
+</tr>
+<tr>
+<td>EN-02</td>
+<td>Ingress protection</td>
+<td>IP65 minimum (IP67 goal)</td>
+<td>T-09</td>
+</tr>
+<tr>
+<td>EN-03</td>
+<td>Vibration</td>
+<td>No frame loss attributable to connectors</td>
+<td>T-08</td>
+</tr>
+<tr>
+<td>RF-01</td>
+<td>Usable range, line of sight</td>
+<td>≥ 1.5 km at ≥ 10 dB fade margin (prototype antennas)</td>
+<td>T-05</td>
+</tr>
+<tr>
+<td>FP-01</td>
+<td>FPGA LUT utilisation</td>
+<td>≤ 80 %</td>
+<td>Vivado report</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="3-baseline-existing-tri-modal-eoir-platform">3. Baseline: Existing Tri-Modal EO/IR Platform</h1>
+<p>The existing platform is a KV260-based target-acquisition system. Its key characteristics, taken from the platform documentation, are summarised here because they set the starting point for this build.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Baseline value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cameras</td>
+<td>IMX219 (EO-wide, 1640×1232 binned, 42.25 fps max), AR1335 (EO-narrow, 1080p30 via AP1302 ISP), FLIR Boson 640 (60 Hz, USB 3.0)</td>
+</tr>
+<tr>
+<td>FPGA overlay</td>
+<td><code>dualcam_dpu_v30</code>: 2× MIPI CSI-2 Rx, IMX219 ISP (demosaic/gamma/CSC), 2× frame-buffer write, <code>thermal_proc</code> HLS IP, DPU B1152</td>
+</tr>
+<tr>
+<td>AI rate</td>
+<td>~2.05 fps per sensor (search), ~8.45 fps head track</td>
+</tr>
+<tr>
+<td>Operator video</td>
+<td>MJPEG over HTTP, 640×360, 20–30 fps, software-encoded on the A53</td>
+</tr>
+<tr>
+<td>PL utilisation</td>
+<td>LUT 55.4 %, FF 38.9 %, <strong>BRAM 81.6 %</strong>, URAM 62.5 %, DSP 23.2 %</td>
+</tr>
+<tr>
+<td>PS memory</td>
+<td>3.5 GiB DDR free, CMA 98.8 % free</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Limitations addressed by this build</strong></p>
+<ul>
+<li>The <strong>MJPEG stream needs roughly 10–20× the bitrate of H.264/H.265</strong> for the same picture (Fig. 18). This forces 640×360 and makes it highly sensitive to link capacity.</li>
+<li>HTTP/TCP uses <strong>retransmission</strong>. Under packet loss, latency grows without bound instead of degrading gracefully (Fig. 14).</li>
+<li>Software JPEG encoding and composition load the A53 cores shared with the AI scheduler.</li>
+<li>The kit's commercial-grade K26 and the Pi 5 board do not cover the target climate envelope.</li>
+</ul>
+<hr />
+<h1 id="4-system-architecture">4. System Architecture</h1>
+<h2 id="41-overview">4.1 Overview</h2>
+<figure><img src="figures/fig01_system_architecture.png" alt="Figure 1 – System architecture: airborne unit, RF link and ground control station"/><figcaption>Figure 1 – System architecture: airborne unit, RF link and ground control station</figcaption></figure>
+<p>The system is partitioned so that <strong>every frame-rate-critical stage runs in hardware</strong> and <strong>no video passes through the Raspberry Pi 5</strong>, which has no hardware H.264/H.265 encoder.</p>
+<table>
+<thead>
+<tr>
+<th>Element</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>EO camera (MIPI)</td>
+<td>Visible imagery. AR1335 for 1080p30, or IMX219 in 1280×720 mode for 60 fps.</td>
+</tr>
+<tr>
+<td>Thermal camera (Boson 640, USB 3.0)</td>
+<td>640×512 radiometric/AGC video at 60 Hz.</td>
+</tr>
+<tr>
+<td>K26 programmable logic</td>
+<td>Capture, ISP, thermal frame read, upscale, fusion, colour conversion, AI (DPU).</td>
+</tr>
+<tr>
+<td>K26 VCU (hard block)</td>
+<td>Low-latency H.264/H.265 encode with slices and gradual decoder refresh (GDR).</td>
+</tr>
+<tr>
+<td>K26 A53 cores</td>
+<td>GStreamer RTP packetisation, FEC framing (WFB-ng), overlay/AI orchestration.</td>
+</tr>
+<tr>
+<td>Raspberry Pi 5 / CM5</td>
+<td>MAVLink routing, link-adaptation controller, optional analytics.</td>
+</tr>
+<tr>
+<td>Radio</td>
+<td>5.8 GHz, 2×2 MIMO, broadcast/injection mode with FEC, no retransmission.</td>
+</tr>
+<tr>
+<td>GCS</td>
+<td>Diversity receive, FEC decode, small jitter buffer, hardware decode, display, link monitoring.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="42-choice-of-the-network-camera">4.2 Choice of the "network camera"</h2>
+<p>The term <em>network camera</em> can mean either a MIPI camera on the board or an Ethernet IP camera. The two options have very different latency:</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Latency impact</th>
+<th>Recommendation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>MIPI CSI-2 EO camera (AR1335 or IMX219)</strong></td>
+<td>Pixels enter the PL directly; fusion and encoding are line/slice based.</td>
+<td><strong>Recommended</strong></td>
+</tr>
+<tr>
+<td>Ethernet IP camera</td>
+<td>The camera's own encoder adds typically 50–150 ms, and the stream must be decoded (VCU decoder), fused and re-encoded, adding a further 1–2 frames.</td>
+<td>Use only if the camera is fixed by other constraints.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="43-data-flow-and-timing">4.3 Data flow and timing</h2>
+<ol>
+<li>The EO sensor streams lines into the CSI-2 receiver and ISP (existing IP).</li>
+<li>The latest complete Boson frame, captured over USB into CMA memory, is read by a new <strong>thermal frame reader</strong>. It is upscaled with a 2-tap bilinear filter and streamed alongside the EO pixels.</li>
+<li><strong><code>fusion_top</code></strong> applies AGC to the thermal counts, maps them through an ironbow palette and alpha-blends hot regions onto EO, at one pixel per clock or more.</li>
+<li>The fused frame is written as NV12 with a <strong>frame-buffer sync IP</strong>, so the VCU can start encoding <strong>before the frame is complete</strong> (sub-frame latency mode).</li>
+<li>The VCU emits NAL units <strong>per slice</strong> (8 slices per frame). GStreamer packetises them as RTP (1 200-byte MTU), and WFB-ng adds Reed-Solomon FEC.</li>
+<li>At the GCS, the diversity receiver combines antennas. FEC recovers lost packets, a 10–30 ms jitter buffer absorbs timing variation, and a hardware decoder drives the display.</li>
+<li><code>link_monitor.py</code> reports loss, jitter and throughput to the Pi 5. The Pi 5 adjusts encoder bitrate and FEC ratio (§6.3).</li>
+</ol>
+<hr />
+<h1 id="5-fpga-design">5. FPGA Design</h1>
+<h2 id="51-modified-pl-datapath">5.1 Modified PL datapath</h2>
+<figure><img src="figures/fig02_fpga_datapath.png" alt="Figure 2 – Programmable-logic datapath of the modified overlay"/><figcaption>Figure 2 – Programmable-logic datapath of the modified overlay</figcaption></figure>
+<h2 id="52-new-and-modified-ip">5.2 New and modified IP</h2>
+<table>
+<thead>
+<tr>
+<th>IP</th>
+<th>Function</th>
+<th>Key parameters</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Thermal frame reader</td>
+<td>AXI-MM → AXI4-Stream, reads the most recent Boson frame from CMA</td>
+<td>64-bit, burst 256, triple-buffered in DDR</td>
+</tr>
+<tr>
+<td>Bilinear upscaler</td>
+<td>640×512 → EO resolution</td>
+<td>2 line buffers (LUTRAM/URAM, not BRAM)</td>
+</tr>
+<tr>
+<td><code>fusion_top</code> (HLS)</td>
+<td>AGC, ironbow palette, threshold, alpha blend, RGB→NV12</td>
+<td>II = 1, 2 pixels/clock at 300 MHz, AXI-Lite control</td>
+</tr>
+<tr>
+<td>Frame-buffer write + sync IP</td>
+<td>Sub-frame hand-off to VCU (<code>XLNXLL</code> memory)</td>
+<td>NV12, 8 slice boundaries</td>
+</tr>
+<tr>
+<td>VCU wrapper</td>
+<td>Connects hardened VCU to PS/DDR</td>
+<td>Encoder AXI masters through SmartConnect to HP ports</td>
+</tr>
+<tr>
+<td><em>Retained</em></td>
+<td>CSI-2 Rx, ISP path for the chosen EO camera, <code>thermal_proc</code>, DPU B1152</td>
+<td>Unchanged</td>
+</tr>
+<tr>
+<td><em>Removable</em></td>
+<td>Second CSI-2 Rx + frame-buffer write. If the IMX219 is dropped, its demosaic/gamma/CSC chain too.</td>
+<td>Frees LUT and BRAM</td>
+</tr>
+</tbody>
+</table>
+<h2 id="53-fusion-algorithm">5.3 Fusion algorithm</h2>
+<p>For each output pixel with EO colour <strong>v</strong> and raw thermal count <em>t</em>:</p>
+<ul>
+<li>Normalised heat: <em>h</em> = clamp(255 · (<em>t</em> − <em>t</em><sub>low</sub>) / (<em>t</em><sub>high</sub> − <em>t</em><sub>low</sub>), 0, 255). The division is replaced by a per-frame Q16 gain, so the pixel path has no divider.</li>
+<li>Palette: <strong>p</strong> = ironbow(<em>h</em>), implemented piecewise-linear with no lookup-table RAM.</li>
+<li>Blend: <strong>o</strong> = ((255 − <em>a</em>) · <strong>v</strong> + <em>a</em> · <strong>p</strong>) / 255, where <em>a</em> = α if <em>h</em> ≥ threshold, else 0.</li>
+</ul>
+<p>All parameters (<em>t</em><sub>low</sub>, <em>t</em><sub>high</sub>, α, threshold, size) are AXI-Lite registers that can be updated per frame by the A53 or the Pi 5. Registration between EO and IR (scale, offset, small rotation) is applied in the reader's address generator using a one-off homography calibration. Parallax is negligible beyond ~20 m for a 5 cm sensor baseline.</p>
+<h2 id="54-resource-budget">5.4 Resource budget</h2>
+<figure><img src="figures/fig08_fpga_utilisation.png" alt="Figure 8 – PL utilisation, current vs projected (error bars show estimate range)"/><figcaption>Figure 8 – PL utilisation, current vs projected (error bars show estimate range)</figcaption></figure>
+<table>
+<thead>
+<tr>
+<th>Resource</th>
+<th>Available</th>
+<th>Used now</th>
+<th>New logic (est.)</th>
+<th>Projected</th>
+<th>Projected %</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LUT</td>
+<td>117 120</td>
+<td>64 890</td>
+<td>10 000 – 17 000</td>
+<td>74 890 – 81 890</td>
+<td>64 – 70 %</td>
+</tr>
+<tr>
+<td>FF</td>
+<td>234 240</td>
+<td>91 039</td>
+<td>12 000 – 24 000</td>
+<td>103 039 – 115 039</td>
+<td>44 – 49 %</td>
+</tr>
+<tr>
+<td>BRAM (36 Kb)</td>
+<td>144</td>
+<td>117.5</td>
+<td>3 – 11</td>
+<td>120.5 – 128.5</td>
+<td><strong>84 – 89 %</strong></td>
+</tr>
+<tr>
+<td>URAM</td>
+<td>64</td>
+<td>40</td>
+<td>4 – 8</td>
+<td>44 – 48</td>
+<td>69 – 75 %</td>
+</tr>
+<tr>
+<td>DSP48E2</td>
+<td>1 248</td>
+<td>290</td>
+<td>15 – 30</td>
+<td>305 – 320</td>
+<td>24 – 26 %</td>
+</tr>
+</tbody>
+</table>
+<p><em>The estimate excludes the resources freed by removing the second camera pipeline, so it is conservative.</em></p>
+<p><strong>BRAM mitigation, in order of preference</strong></p>
+<ol>
+<li>Remove the unused CSI-2 receiver and frame-buffer write. If the AR1335 is retained, also remove the IMX219 ISP.</li>
+<li>Map new line buffers and FIFOs to URAM or LUTRAM (<code>#pragma HLS BIND_STORAGE type=ram_2p impl=uram</code>).</li>
+<li>Size the VCU encoder buffer in URAM, or disable it (slightly lower compression efficiency).</li>
+<li>As a last resort, build the DPU with <code>RAM_USAGE_LOW</code>.</li>
+</ol>
+<h2 id="55-memory-bandwidth">5.5 Memory bandwidth</h2>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th>Approx. DDR traffic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>EO 1080p60 NV12 write + VCU read</td>
+<td>~0.37 GB/s</td>
+</tr>
+<tr>
+<td>VCU reference frames (read/write)</td>
+<td>~0.6 – 0.8 GB/s</td>
+</tr>
+<tr>
+<td>Thermal 640×512 at 60 Hz (USB write + PL read)</td>
+<td>~0.08 GB/s</td>
+</tr>
+<tr>
+<td>DPU (decoupled, ~2–8 fps)</td>
+<td>~0.5 – 1.5 GB/s burst</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td><strong>~1.6 – 2.8 GB/s</strong> of ~19 GB/s theoretical (64-bit DDR4-2400)</td>
+</tr>
+</tbody>
+</table>
+<p>DDR bandwidth is therefore not a constraint. <strong>HP-port allocation is</strong>: the DPU, frame-buffer IPs and VCU masters must be distributed across HP0–HP3 to avoid head-of-line blocking (Risk R2).</p>
+<h2 id="56-vcu-configuration-low-latency-profile">5.6 VCU configuration (low-latency profile)</h2>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Value</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>control-rate</code></td>
+<td><code>low-latency</code></td>
+<td>Low-latency rate control with no large rate buffer</td>
+</tr>
+<tr>
+<td><code>gop-mode</code></td>
+<td><code>low-delay-p</code></td>
+<td>No B-frames, so no reordering delay</td>
+</tr>
+<tr>
+<td><code>gdr-mode</code></td>
+<td><code>horizontal</code></td>
+<td>Intra refresh spread over frames, no IDR bursts</td>
+</tr>
+<tr>
+<td><code>num-slices</code></td>
+<td>8</td>
+<td>Loss confined to 1/8 frame; slice-level output</td>
+</tr>
+<tr>
+<td><code>cpb-size</code> / <code>initial-delay</code></td>
+<td>500 / 250 ms (tune lower)</td>
+<td>Small decoder buffer</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td><code>XLNXLL</code> + sync IP</td>
+<td>Sub-frame encode start</td>
+</tr>
+<tr>
+<td>Bitrate</td>
+<td>2–12 Mb/s (adaptive)</td>
+<td>Matched to link capacity</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="6-software-design">6. Software Design</h1>
+<h2 id="61-kria-a53-linux">6.1 Kria (A53, Linux)</h2>
+<ul>
+<li>GStreamer pipeline: <code>v4l2src (fused NV12) → omxh265enc / omxh264enc → h26xparse → rtph26xpay → udpsink → wfb_tx</code>. The prototype script is <code>kria/stream_tx.sh</code>.</li>
+<li>The existing <code>tri_modal_switch.py</code> AI scheduler and switching FSM are retained. AI runs on a <strong>separate copy of the frames</strong>, so video never waits for the DPU.</li>
+<li>The radio transmit queue is limited to ~50 ms (<code>tc qdisc</code> / WFB-ng queue size). This is critical (§11.3).</li>
+</ul>
+<h2 id="62-raspberry-pi-5-cm5">6.2 Raspberry Pi 5 / CM5</h2>
+<ul>
+<li><code>mavlink-router</code> routes telemetry between the flight controller and the GCS.</li>
+<li>A link-adaptation controller consumes link reports (5 Hz) and sets the encoder bitrate, FEC ratio and resolution via the Kria's control socket.</li>
+<li>Optional analytics that are not latency-critical.</li>
+</ul>
+<h2 id="63-link-adaptation-state-machine">6.3 Link-adaptation state machine</h2>
+<figure><img src="figures/fig03_adaptation_fsm.png" alt="Figure 3 – Link-adaptation state machine executed on the Pi 5"/><figcaption>Figure 3 – Link-adaptation state machine executed on the Pi 5</figcaption></figure>
+<p>The controller cuts bitrate quickly (within 200 ms) and raises it slowly (+5 % every 2 s). This avoids oscillation while still reacting before the radio queue fills. The bitrate budget always <strong>includes FEC overhead</strong>: video rate = 0.7 × capacity × k/n.</p>
+<h2 id="64-ground-control-station">6.4 Ground Control Station</h2>
+<ul>
+<li><code>ground/stream_rx.sh</code>: RTP receive → <code>rtpjitterbuffer latency=10–30 ms drop-on-latency</code> → hardware decode (NVDEC/VA-API) → display.</li>
+<li><code>tools/link_monitor.py</code>: reports packet loss, reordering, RFC 3550 jitter and throughput once per second.</li>
+<li>Display at 120–144 Hz where possible to reduce display latency.</li>
+</ul>
+<hr />
+<h1 id="7-communication-link-design">7. Communication Link Design</h1>
+<h2 id="71-link-budget">7.1 Link budget</h2>
+<figure><img src="figures/fig09_link_budget.png" alt="Figure 9 – 5.8 GHz link budget vs distance"/><figcaption>Figure 9 – 5.8 GHz link budget vs distance</figcaption></figure>
+<p>Assumptions: EIRP 26 dBm (23 dBm conducted + 3 dBi air antenna), 10 dBi GCS antenna, 3 dB cable/connector/airframe losses. With a <strong>10 dB fade margin</strong>, the usable range is about <strong>1.6 km at MCS1</strong> (~13 Mb/s PHY), 0.9 km at MCS3 and 0.4 km at MCS5. Every +6 dB of antenna gain doubles range, so a 16–19 dBi tracking antenna at the GCS extends MCS1 range to about 3–4.5 km. <strong>The legal EIRP limit for the band and country must be verified (Risk R7).</strong></p>
+<h2 id="72-multipath-and-reflections">7.2 Multipath and reflections</h2>
+<figure><img src="figures/fig10_two_ray_multipath.png" alt="Figure 10 – Two-ray ground-reflection model at 5.8 GHz, drone at 30 m"/><figcaption>Figure 10 – Two-ray ground-reflection model at 5.8 GHz, drone at 30 m</figcaption></figure>
+<p>Over smooth surfaces such as water, wet ground, salt flats or runways, the reflected ray is almost equal in strength and opposite in phase to the direct ray. This produces <strong>nulls of 20–30 dB</strong> at specific distances. They move as the aircraft moves, so they appear as <strong>packet-loss bursts lasting tens to hundreds of milliseconds</strong>.</p>
+<p><strong>Mitigations:</strong> raise the GCS antenna (this moves and narrows the nulls); use <strong>spatial diversity</strong> with two antennas separated vertically by ≥ 10 λ (≈ 0.5 m at 5.8 GHz); use <strong>circular polarisation</strong>, where a single reflection reverses handedness and is rejected by ~15–20 dB; use <strong>OFDM/COFDM</strong> (multipath within the guard interval is harmless); use <strong>FEC</strong> for the residual loss.</p>
+<h2 id="73-fresnel-zone-clearance">7.3 Fresnel-zone clearance</h2>
+<figure><img src="figures/fig11_fresnel.png" alt="Figure 11 – First Fresnel-zone radius at link midpoint"/><figcaption>Figure 11 – First Fresnel-zone radius at link midpoint</figcaption></figure>
+<p>At 5.8 GHz over 2 km, the first Fresnel-zone radius at the midpoint is ~5.1 m. At least 60 % (~3 m) must be clear of terrain, trees and structures, so <strong>low-altitude flight at range or a ground-level GCS antenna causes additional loss</strong> even with visual line of sight.</p>
+<h2 id="74-receive-diversity">7.4 Receive diversity</h2>
+<figure><img src="figures/fig12_diversity_outage.png" alt="Figure 12 – Rayleigh-fading outage probability vs fade margin"/><figcaption>Figure 12 – Rayleigh-fading outage probability vs fade margin</figcaption></figure>
+<p>For 0.1 % outage in Rayleigh fading, a single antenna needs ~30 dB of margin, <strong>2-branch MRC needs ~13.5 dB</strong> and <strong>4-branch MRC needs ~3.7 dB</strong>. Diversity is therefore the single most effective hardware mitigation against multipath.</p>
+<h2 id="75-forward-error-correction-vs-retransmission">7.5 Forward error correction vs retransmission</h2>
+<figure><img src="figures/fig13_fec_frame_error.png" alt="Figure 13 – Frame error probability vs packet loss, with and without FEC"/><figcaption>Figure 13 – Frame error probability vs packet loss, with and without FEC</figcaption></figure>
+<p>At 8 Mb/s and 1080p60, a frame is ~14 RTP packets (2 FEC blocks of k = 8).</p>
+<table>
+<thead>
+<tr>
+<th>Packet loss</th>
+<th>No FEC</th>
+<th>FEC 8/12</th>
+<th>FEC 8/16</th>
+<th>FEC 8/20</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5 %</td>
+<td>51 % frames hit</td>
+<td>3.7 × 10⁻⁴</td>
+<td>3.2 × 10⁻⁸</td>
+<td>≈ 0</td>
+</tr>
+<tr>
+<td>10 %</td>
+<td>77 %</td>
+<td>8.6 × 10⁻³</td>
+<td>1.2 × 10⁻⁵</td>
+<td>≈ 0</td>
+</tr>
+<tr>
+<td>15 %</td>
+<td>90 %</td>
+<td>4.7 × 10⁻²</td>
+<td>3.2 × 10⁻⁴</td>
+<td>1.1 × 10⁻⁶</td>
+</tr>
+<tr>
+<td>20 %</td>
+<td>96 %</td>
+<td>1.4 × 10⁻¹</td>
+<td>3.0 × 10⁻³</td>
+<td>3.0 × 10⁻⁵</td>
+</tr>
+</tbody>
+</table>
+<p><em>Model assumes independent losses. Burst losses require interleaving across FEC blocks or larger blocks (k = 16–32), at the cost of ~1 ms per extra block of latency.</em></p>
+<figure><img src="figures/fig14_arq_vs_fec.png" alt="Figure 14 – Per-packet air latency: ARQ vs FEC"/><figcaption>Figure 14 – Per-packet air latency: ARQ vs FEC</figcaption></figure>
+<p>Retransmission (standard Wi-Fi/TCP) keeps the picture intact but makes <strong>latency grow with loss</strong>. FEC keeps <strong>latency constant</strong> and trades a fixed bandwidth overhead (50 % for 8/12) for loss tolerance. For live control video, constant latency is preferred.</p>
+<h2 id="76-codec-and-bitrate">7.6 Codec and bitrate</h2>
+<figure><img src="figures/fig18_bitrate_codec.png" alt="Figure 18 – Approximate bitrate required by codec and format"/><figcaption>Figure 18 – Approximate bitrate required by codec and format</figcaption></figure>
+<p>H.265 needs roughly 35–40 % less bitrate than H.264 at equal quality, which buys fade margin or FEC overhead. H.264 has lower decoder complexity and wider GCS support. <strong>Both are supported; H.265 is the default and H.264 the fallback.</strong></p>
+<hr />
+<h1 id="8-environmental-and-operational-threat-analysis">8. Environmental and Operational Threat Analysis</h1>
+<figure><img src="figures/fig04_threat_mitigation_map.png" alt="Figure 4 – Map of causes, effects on the link/system, and mitigations in this build"/><figcaption>Figure 4 – Map of causes, effects on the link/system, and mitigations in this build</figcaption></figure>
+<h2 id="81-radio-frequency-environment">8.1 Radio-frequency environment</h2>
+<table>
+<thead>
+<tr>
+<th>Threat</th>
+<th>Mechanism</th>
+<th>Effect at GCS</th>
+<th>Severity</th>
+<th>Mitigation in this build</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Multipath / reflections (water, wet ground, metal roofs, urban canyons)</td>
+<td>Destructive interference, deep nulls (Fig. 10)</td>
+<td>Loss bursts, frozen or corrupted slices</td>
+<td><strong>High</strong></td>
+<td>Diversity + MRC, circular polarisation, OFDM, FEC, raised GCS mast</td>
+</tr>
+<tr>
+<td>Fresnel-zone obstruction (terrain, trees, low flight)</td>
+<td>Diffraction loss 6–20 dB</td>
+<td>Reduced capacity, sustained loss</td>
+<td><strong>High</strong></td>
+<td>Mast, flight-altitude planning, link budget margin, adaptive bitrate</td>
+</tr>
+<tr>
+<td>Wet foliage</td>
+<td>Strong absorption at 5.8 GHz</td>
+<td>Sudden capacity drop</td>
+<td><strong>High</strong></td>
+<td>Altitude/route planning, survival mode (thermal-only, low bitrate)</td>
+</tr>
+<tr>
+<td>Antenna pattern nulls / airframe shadowing (bank, yaw)</td>
+<td>Gain drops 10–20 dB at certain attitudes</td>
+<td>Periodic loss bursts</td>
+<td><strong>High</strong></td>
+<td>2×2 MIMO with antennas on opposite sides, CP antennas, GDR recovery</td>
+</tr>
+<tr>
+<td>Co-channel interference (Wi-Fi, other UAS)</td>
+<td>Collisions, raised noise floor</td>
+<td>Loss, jitter</td>
+<td><strong>High</strong></td>
+<td>5.8 GHz channel scan, narrow 10/20 MHz channels, FEC, adaptive FSM</td>
+</tr>
+<tr>
+<td>Self-interference (USB 3.0 noise near 2.4 GHz, DDR, ESCs)</td>
+<td>Raised noise floor at the air receiver</td>
+<td>Reduced uplink, telemetry loss</td>
+<td>Medium</td>
+<td>Shielded USB 3.0 cable and ferrites, video on 5.8 GHz, separation and grounding</td>
+</tr>
+<tr>
+<td>Intentional jamming</td>
+<td>Noise floor dominated by jammer</td>
+<td>Loss of link</td>
+<td>Medium (mission-dependent)</td>
+<td>Directional GCS antenna, frequency agility, return-to-home failsafe</td>
+</tr>
+<tr>
+<td>Range / path loss</td>
+<td>Free-space loss (Fig. 9)</td>
+<td>Lower MCS, capacity &lt; bitrate</td>
+<td>Medium</td>
+<td>Tracking antenna, adaptive bitrate, H.265</td>
+</tr>
+<tr>
+<td>Rain at 5.8 GHz</td>
+<td>~0.1 dB/km in heavy rain</td>
+<td>Negligible on the link itself</td>
+<td>Low</td>
+<td>None needed (see icing / ingress)</td>
+</tr>
+<tr>
+<td>Fog / humidity</td>
+<td>Negligible absorption below 10 GHz</td>
+<td>None on RF; condensation in connectors</td>
+<td>Low</td>
+<td>Sealed, desiccated connectors</td>
+</tr>
+</tbody>
+</table>
+<h2 id="82-climatic-environment">8.2 Climatic environment</h2>
+<table>
+<thead>
+<tr>
+<th>Threat</th>
+<th>Mechanism</th>
+<th>Effect</th>
+<th>Severity</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>High ambient / solar load</strong></td>
+<td>SoC junction temperature rises; radio PA reduces power; Pi 5 throttles</td>
+<td>Encoder slow-down, lower transmit power, resets</td>
+<td><strong>High</strong></td>
+<td>Industrial K26, conduction path to airframe via heat-pipe, reflective enclosure, temperature telemetry and pre-emptive bitrate reduction</td>
+</tr>
+<tr>
+<td><strong>Low ambient (&lt; −10 °C)</strong></td>
+<td>Battery internal resistance rises → voltage sag; commercial parts out of range</td>
+<td>Brown-outs, resets, link loss</td>
+<td><strong>High</strong></td>
+<td>Pre-heated/insulated batteries, wide-input DC-DC with hold-up, heater pad with thermostat, I-grade parts</td>
+</tr>
+<tr>
+<td>Icing / snow on antennas</td>
+<td>Detuning, added loss</td>
+<td>Range reduction</td>
+<td>Medium</td>
+<td>Radome, hydrophobic coating, antenna placement away from prop wash</td>
+</tr>
+<tr>
+<td>Thermal shock (hangar → field)</td>
+<td>Condensation inside enclosure</td>
+<td>Corrosion, intermittent faults</td>
+<td>Medium</td>
+<td>Desiccant, breather vent with membrane, conformal coating</td>
+</tr>
+<tr>
+<td>Low pressure (altitude)</td>
+<td>Reduced convective cooling</td>
+<td>Higher temperatures</td>
+<td>Low–Medium</td>
+<td>Conduction cooling (not reliant on air), derating</td>
+</tr>
+<tr>
+<td>Rain / water ingress</td>
+<td>Shorts, corrosion</td>
+<td>Failure</td>
+<td>Medium</td>
+<td>IP67 enclosure, sealed connectors</td>
+</tr>
+<tr>
+<td>Sand / dust</td>
+<td>Abrasion, blocked cooling, static discharge</td>
+<td>Overheating, connector faults</td>
+<td>Medium</td>
+<td>Sealed enclosure (no fans), ESD protection on external I/O</td>
+</tr>
+</tbody>
+</table>
+<h2 id="83-temperature-compliance-of-selected-parts">8.3 Temperature compliance of selected parts</h2>
+<figure><img src="figures/fig19_temperature.png" alt="Figure 19 – Operating temperature ranges vs mission envelope"/><figcaption>Figure 19 – Operating temperature ranges vs mission envelope</figcaption></figure>
+<p>The KV260's commercial-grade K26 and the Raspberry Pi 5 board <strong>do not cover the −30 °C to +55 °C mission envelope</strong>. They are suitable for bench development only. The flight configuration uses the <strong>K26 industrial grade</strong> on a custom or industrial carrier, and the <strong>Raspberry Pi CM5</strong>. All values must be verified against current datasheets.</p>
+<h2 id="84-mechanical-environment">8.4 Mechanical environment</h2>
+<table>
+<thead>
+<tr>
+<th>Threat</th>
+<th>Effect</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vibration (motors/propellers)</td>
+<td>Intermittent MIPI/USB connections, camera micro-motion that raises encoded bitrate</td>
+<td>Locking connectors, strain relief, elastomeric isolators on the camera and SOM mounts, potting of critical cables</td>
+</tr>
+<tr>
+<td>Shock (landing)</td>
+<td>Connector unseating, SD-card dislodging</td>
+<td>eMMC instead of SD for the flight build, retention clips</td>
+</tr>
+<tr>
+<td>Gimbal motion / rapid manoeuvres</td>
+<td>High-motion content → bitrate overshoot</td>
+<td>CBR low-latency rate control, adaptive bitrate</td>
+</tr>
+</tbody>
+</table>
+<h2 id="85-scene-and-sensor-effects">8.5 Scene and sensor effects</h2>
+<table>
+<thead>
+<tr>
+<th>Threat</th>
+<th>Effect</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>High-entropy scenes (rain, snow, smoke, foliage in wind)</td>
+<td>Encoder needs more bits; CBR lowers quality or overshoots</td>
+<td>CBR low-latency mode, bitrate headroom (0.7 × capacity)</td>
+</tr>
+<tr>
+<td>Thermal saturation (sun, fires)</td>
+<td>Washed-out fusion</td>
+<td>Per-frame AGC window from histogram, hot-spot threshold</td>
+</tr>
+<tr>
+<td>Boson flat-field correction (FFC) events</td>
+<td>~0.5 s thermal freeze</td>
+<td>Schedule FFC when not tracking; display FFC indicator</td>
+</tr>
+<tr>
+<td>EO/IR timing skew (USB thermal path is 1–2 frames late)</td>
+<td>Mis-registration of moving objects</td>
+<td>Timestamp alignment; MIPI/CMOS Boson interface option for the flight build</td>
+</tr>
+<tr>
+<td>Low light / glare</td>
+<td>Poor EO image</td>
+<td>Fusion weighting shifts towards thermal automatically</td>
+</tr>
+</tbody>
+</table>
+<h2 id="86-ground-control-station-environment">8.6 Ground Control Station environment</h2>
+<table>
+<thead>
+<tr>
+<th>Threat</th>
+<th>Effect</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GCS laptop thermal throttling in sun</td>
+<td>Decoder drops frames even with a perfect link</td>
+<td>Hardware decoding, sunshade, cooled enclosure</td>
+</tr>
+<tr>
+<td>Cold LCD response</td>
+<td>Smearing, effective latency increase</td>
+<td>Heated display or rugged sunlight-readable display</td>
+</tr>
+<tr>
+<td>Operator raising brightness</td>
+<td>Higher GCS heat load</td>
+<td>High-nit display</td>
+</tr>
+<tr>
+<td>Antenna placement near vehicles/buildings</td>
+<td>Local multipath</td>
+<td>Mast ≥ 3 m, clear surroundings</td>
+</tr>
+</tbody>
+</table>
+<h2 id="87-programme-regulatory-and-security-factors">8.7 Programme, regulatory and security factors</h2>
+<table>
+<thead>
+<tr>
+<th>Factor</th>
+<th>Effect</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RF power / band regulations (varies by country)</td>
+<td>Limits EIRP and thus range</td>
+<td>Verify national rules; select band and power accordingly</td>
+</tr>
+<tr>
+<td>Export control of thermal cores (&gt; 9 Hz)</td>
+<td>Supply and deployment restrictions</td>
+<td>Confirm ECCN with the supplier; plan licences or use 9 Hz variant where acceptable</td>
+</tr>
+<tr>
+<td>Link security</td>
+<td>Interception or spoofing of video/telemetry</td>
+<td>WFB-ng built-in encryption (key pair); signed MAVLink 2</td>
+</tr>
+<tr>
+<td>Component supply</td>
+<td>Lead time for K26-I, Boson</td>
+<td>Early procurement, second-source radio options</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="9-build-process">9. Build Process</h1>
+<figure><img src="figures/fig05_build_process.png" alt="Figure 5 – Build and verification flow"/><figcaption>Figure 5 – Build and verification flow</figcaption></figure>
+<h2 id="91-step-by-step-procedure">9.1 Step-by-step procedure</h2>
+<p><strong>Phase 1 – Baseline (1 week)</strong></p>
+<ol>
+<li>Measure the existing system's glass-to-glass latency, delivered fps and CPU load with the method in §10.2. These are the reference numbers for all later comparisons.</li>
+</ol>
+<p><strong>Phase 2 – HLS IP (3 weeks)</strong></p>
+<ol start="2">
+<li>Run C-simulation of <code>fusion_top</code> (<code>make -C fpga/hls test</code>; <strong>already passing</strong>, §11.1).</li>
+<li>Extend the kernel to 2 pixels/clock and RGB→NV12 output; add the bilinear upscaler and thermal reader as HLS kernels.</li>
+<li><code>vitis_hls -f run_hls.tcl</code>: synthesis, C/RTL co-simulation, export as IP. Check II = 1 and BRAM count in the synthesis report.</li>
+</ol>
+<p><strong>Phase 3 – Vivado integration (4 weeks)</strong></p>
+<ol start="5">
+<li>Open the existing <code>kv260_v30.xpr</code> block design. Remove the unused CSI-2 receiver, frame-buffer write and, if applicable, the IMX219 ISP.</li>
+<li>Add the <strong>Zynq UltraScale+ VCU</strong> IP (encoder only, low-latency mode, encoder buffer in URAM), the new HLS IPs and the frame-buffer <strong>sync IP</strong>.</li>
+<li>Assign AXI masters across HP0–HP3. Connect interrupts and clocks (300 MHz video, VCU PLL reference).</li>
+<li>Re-run the Vitis <code>v++</code> link with the DPU.</li>
+</ol>
+<p><strong>Phase 4 – Closure (2 weeks)</strong></p>
+<ol start="9">
+<li>Close timing at 300 MHz. Confirm LUT ≤ 80 % and BRAM within budget; iterate on §5.4 mitigations if not.</li>
+</ol>
+<p><strong>Phase 5 – Overlay and OS image (1 week)</strong></p>
+<ol start="10">
+<li>Package <code>bit.bin</code>, <code>dtbo</code> (with VCU, sync IP and V4L2 nodes) and <code>xclbin</code> as a new <code>xmutil</code> app. Load the VCU firmware and the <code>allegro</code>/<code>al5e</code> drivers.</li>
+</ol>
+<p><strong>Phase 6 – Software (3 weeks)</strong></p>
+<ol start="11">
+<li>Bring up <code>kria/stream_tx.sh</code> with <code>omxh26xenc</code>. Integrate WFB-ng (transmit queue ≤ 50 ms) and encryption keys.</li>
+<li>Implement the Pi 5 link-adaptation FSM (§6.3), fed by <code>tools/link_monitor.py</code>.</li>
+<li>Configure <code>ground/stream_rx.sh</code> with hardware decode on the GCS.</li>
+</ol>
+<p><strong>Phase 7 – Bench verification (2 weeks)</strong>, <strong>Phase 8 – environmental tests (2 weeks)</strong>, <strong>Phase 9 – field trials (3 weeks)</strong>: see §10.</p>
+<h2 id="92-schedule">9.2 Schedule</h2>
+<figure><img src="figures/fig20_gantt.png" alt="Figure 20 – Indicative development schedule"/><figcaption>Figure 20 – Indicative development schedule</figcaption></figure>
+<h2 id="93-toolchain">9.3 Toolchain</h2>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Version (minimum)</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vivado / Vitis / Vitis HLS</td>
+<td>2022.2 (matches existing <code>xilinx-kv260-starterkit-20222</code> image)</td>
+<td>PL design, DPU link, HLS</td>
+</tr>
+<tr>
+<td>PetaLinux or Ubuntu 22.04 for Kria</td>
+<td>2022.2</td>
+<td>OS, VCU drivers, <code>xmutil</code></td>
+</tr>
+<tr>
+<td>GStreamer + <code>gst-omx</code> (Xilinx VCU)</td>
+<td>1.18+</td>
+<td>Encode pipeline</td>
+</tr>
+<tr>
+<td>WFB-ng</td>
+<td>23.x+</td>
+<td>FEC radio link</td>
+</tr>
+<tr>
+<td>mavlink-router</td>
+<td>current</td>
+<td>Telemetry</td>
+</tr>
+<tr>
+<td>GStreamer + NVDEC/VA-API on GCS</td>
+<td>1.20+</td>
+<td>Decode</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="10-verification-and-test-plan">10. Verification and Test Plan</h1>
+<h2 id="101-test-configuration">10.1 Test configuration</h2>
+<figure><img src="figures/fig06_test_setup.png" alt="Figure 6 – Bench / chamber test configuration for latency and link testing"/><figcaption>Figure 6 – Bench / chamber test configuration for latency and link testing</figcaption></figure>
+<h2 id="102-glass-to-glass-latency-method">10.2 Glass-to-glass latency method</h2>
+<p>A reference display shows a millisecond counter (or a 240 Hz LED sequence). The air unit's camera views it, and a high-speed camera (240–960 fps) records the reference and the GCS display in the same frame. Latency is the difference between the two readings. Take <strong>at least 200 samples</strong> per configuration and report p50/p95/p99.</p>
+<h2 id="103-test-cases">10.3 Test cases</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Test</th>
+<th>Conditions</th>
+<th>Pass criterion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T-01</td>
+<td>Latency, nominal</td>
+<td>Cabled RF, 30 dB attenuation</td>
+<td>p50 ≤ 60 ms, p95 ≤ 80 ms</td>
+</tr>
+<tr>
+<td>T-02</td>
+<td>Frame rate / integrity</td>
+<td>30 min continuous</td>
+<td>≥ target fps, ≤ 0.1 % bad frames</td>
+</tr>
+<tr>
+<td>T-03</td>
+<td>Loss injection</td>
+<td>Channel emulator, 5/10/15/20 % random and bursty loss</td>
+<td>p95 ≤ 100 ms at 10 %; FSM transitions as designed</td>
+</tr>
+<tr>
+<td>T-04</td>
+<td>Outage recovery</td>
+<td>2 s full outage</td>
+<td>Clean picture ≤ 0.5 s after restore</td>
+</tr>
+<tr>
+<td>T-05</td>
+<td>Range / multipath</td>
+<td>Over land and over water, 30 m and 60 m AGL</td>
+<td>RF-01; loss log vs distance compared with Fig. 10</td>
+</tr>
+<tr>
+<td>T-06</td>
+<td>High temperature (MIL-STD-810H Method 501.7)</td>
+<td>+55 °C operating, 4 h</td>
+<td>No throttling-induced fps loss</td>
+</tr>
+<tr>
+<td>T-07</td>
+<td>Low temperature (Method 502.7)</td>
+<td>−30 °C cold start and operation</td>
+<td>Boot ≤ 120 s, meets T-01</td>
+</tr>
+<tr>
+<td>T-08</td>
+<td>Vibration (Method 514.8, UAS profile)</td>
+<td>3 axes, 1 h/axis, streaming</td>
+<td>No frame drops attributable to the unit</td>
+</tr>
+<tr>
+<td>T-09</td>
+<td>Rain / dust (Methods 506.6, 510.7)</td>
+<td>As per IP65/IP67</td>
+<td>No ingress, function maintained</td>
+</tr>
+<tr>
+<td>T-10</td>
+<td>Humidity / thermal shock (Methods 507.6, 503.7)</td>
+<td>Cycles as per method</td>
+<td>No condensation faults</td>
+</tr>
+<tr>
+<td>T-11</td>
+<td>EMC self-compatibility</td>
+<td>All systems on, USB 3.0 active</td>
+<td>Telemetry and video PER unchanged versus USB 3.0 off</td>
+</tr>
+<tr>
+<td>T-12</td>
+<td>Resource/timing</td>
+<td>Vivado reports</td>
+<td>FP-01 met; timing met at all corners</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="11-results">11. Results</h1>
+<h2 id="111-results-obtained-to-date-measured">11.1 Results obtained to date (<strong>Measured</strong>)</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fusion_top</code> C-simulation (320×240, synthetic EO ramp + thermal hot spot)</td>
+<td><strong>PASS</strong>. TUSER/TLAST framing correct for all 76 800 pixels; cold background passed through unchanged (<code>070707</code>); hot-spot centre blended to near-white (<code>e7e7e5</code>)</td>
+</tr>
+<tr>
+<td>End-to-end software pipeline (loopback, x264/x265, 1280×720@30)</td>
+<td><strong>H.264: 119 frames decoded in ~4 s</strong> (≈ 30 fps, full rate); <strong>H.265: 0 % packet loss</strong>, ~2.1 Mb/s, jitter &lt; 2 ms</td>
+</tr>
+<tr>
+<td>Link monitor</td>
+<td>Correct loss/jitter/throughput reports on live RTP</td>
+</tr>
+<tr>
+<td>Script static analysis</td>
+<td><code>shellcheck</code> clean</td>
+</tr>
+</tbody>
+</table>
+<figure><img src="figures/fig22_fusion_csim.png" alt="Figure 22 – Output of the fusion kernel C-simulation"/><figcaption>Figure 22 – Output of the fusion kernel C-simulation</figcaption></figure>
+<p><em>These bench results validate the functional correctness of the fusion logic and the streaming chain. They do not yet include the VCU, the radio or the K26 hardware.</em></p>
+<h2 id="112-projected-latency-projected-monte-carlo">11.2 Projected latency (<strong>Projected</strong>, Monte-Carlo)</h2>
+<figure><img src="figures/fig07_latency_budget.png" alt="Figure 7 – Latency budget by stage (midpoint estimates)"/><figcaption>Figure 7 – Latency budget by stage (midpoint estimates)</figcaption></figure>
+<figure><img src="figures/fig16_latency_cdf.png" alt="Figure 16 – Projected glass-to-glass latency distribution"/><figcaption>Figure 16 – Projected glass-to-glass latency distribution</figcaption></figure>
+<table>
+<thead>
+<tr>
+<th>Configuration</th>
+<th>p50</th>
+<th>p95</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Current tri-modal (MJPEG/HTTP)</td>
+<td>~157 ms</td>
+<td>~261 ms</td>
+</tr>
+<tr>
+<td>Pi 5 software encode</td>
+<td>~326 ms</td>
+<td>~531 ms</td>
+</tr>
+<tr>
+<td><strong>Proposed (K26 VCU + FEC)</strong></td>
+<td><strong>~47 ms</strong></td>
+<td><strong>~58 ms</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The remaining latency floor is dominated by <strong>sensor exposure/readout (one frame)</strong> and <strong>display refresh</strong>. Moving to 120 fps sensors and a 120–144 Hz display is the only way to go significantly below ~40 ms.</p>
+<h2 id="113-projected-behaviour-under-adverse-conditions-projected-simulation">11.3 Projected behaviour under adverse conditions (<strong>Projected</strong>, simulation)</h2>
+<figure><img src="figures/fig15_adaptive_sim.png" alt="Figure 15 – 180 s simulated flight with a deep multipath fade and an interference burst"/><figcaption>Figure 15 – 180 s simulated flight with a deep multipath fade and an interference burst</figcaption></figure>
+<table>
+<thead>
+<tr>
+<th>Metric (180 s scenario)</th>
+<th>Fixed bitrate, deep queue</th>
+<th><strong>Adaptive + FEC + 50 ms queue</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Average good frames / s</td>
+<td>33.7</td>
+<td><strong>59.8</strong></td>
+</tr>
+<tr>
+<td>Good frames / s during deep fade</td>
+<td>0.9</td>
+<td><strong>59.0</strong> (at reduced bitrate/quality)</td>
+</tr>
+<tr>
+<td>p95 glass-to-glass latency</td>
+<td>&gt; 1 000 ms</td>
+<td><strong>47 ms</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The simulation shows the most important single result of this study. <strong>When link capacity falls below the video bitrate, a deep transmit queue converts the shortfall into seconds of latency and a stalled picture, and the link never recovers if capacity stays low.</strong> Matching the bitrate to capacity (with FEC overhead included) and keeping the queue short keep latency flat and the frame rate at target, at the cost of temporarily lower picture quality.</p>
+<p><em>Simulation assumptions: capacity estimate lagged by 200 ms, independent packet loss of 0.8 % nominal / 18 % in fade / 10 % in interference, FEC per §7.5, frames later than 250 ms are counted as dropped.</em></p>
+<h2 id="114-projected-frame-rate-and-resolution">11.4 Projected frame rate and resolution</h2>
+<figure><img src="figures/fig17_framerate.png" alt="Figure 17 – Delivered frame rate and pixel throughput"/><figcaption>Figure 17 – Delivered frame rate and pixel throughput</figcaption></figure>
+<p>The proposed build delivers <strong>~8–11× the pixel throughput</strong> of the current 640×360, 20–30 fps web stream (62 MP/s at 1080p30, 55 MP/s at 720p60, versus ~6 MP/s), plus the thermal channel at its native 60 Hz.</p>
+<h2 id="115-summary-of-expected-outcomes">11.5 Summary of expected outcomes</h2>
+<table>
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Expected</th>
+<th>Confidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PR-01 latency ≤ 80 ms p95</td>
+<td>~58 ms</td>
+<td>Medium-high: confirm with T-01</td>
+</tr>
+<tr>
+<td>PR-03 ≥ 30 fps 1080p / 60 fps 720p</td>
+<td>Sensor-limited: 30 / 60 fps</td>
+<td>High</td>
+</tr>
+<tr>
+<td>PR-04 ≤ 0.1 % bad frames</td>
+<td>Met up to ~5 % loss with 8/12; ~15 % with 8/16</td>
+<td>Medium: burst loss to be tested (T-03)</td>
+</tr>
+<tr>
+<td>RF-01 ≥ 1.5 km</td>
+<td>~1.6 km (10 dBi); 3–4.5 km with tracking antenna</td>
+<td>Medium: site-dependent</td>
+</tr>
+<tr>
+<td>EN-01 −30…+55 °C</td>
+<td>Only with K26-I, CM5 and thermal design</td>
+<td>Medium: T-06/T-07</td>
+</tr>
+<tr>
+<td>FP-01 LUT ≤ 80 %</td>
+<td>~64–70 %</td>
+<td>High</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="12-risk-register">12. Risk Register</h1>
+<figure><img src="figures/fig21_risk_matrix.png" alt="Figure 21 – Risk matrix before mitigation"/><figcaption>Figure 21 – Risk matrix before mitigation</figcaption></figure>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Risk</th>
+<th>L</th>
+<th>I</th>
+<th>Mitigation</th>
+<th>Residual</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R1</td>
+<td>BRAM shortfall after adding new IP</td>
+<td>3</td>
+<td>3</td>
+<td>Remove unused camera path; URAM/LUTRAM buffers; DPU low-RAM</td>
+<td>Low</td>
+</tr>
+<tr>
+<td>R2</td>
+<td>HP-port contention causes frame drops</td>
+<td>2</td>
+<td>4</td>
+<td>Distribute masters over HP0–HP3; QoS settings; verify with AXI performance monitor</td>
+<td>Low</td>
+</tr>
+<tr>
+<td>R3</td>
+<td>KV260 / Pi 5 board out of temperature range in flight</td>
+<td>4</td>
+<td>4</td>
+<td>K26-I + CM5 on custom carrier; thermal design; chamber tests</td>
+<td>Low</td>
+</tr>
+<tr>
+<td>R4</td>
+<td>Deep multipath over water / flat terrain</td>
+<td>4</td>
+<td>3</td>
+<td>Diversity, CP antennas, mast, FEC 8/16, adaptive FSM</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>R5</td>
+<td>USB 3.0 self-interference</td>
+<td>3</td>
+<td>2</td>
+<td>Shielding, ferrites, 5.8 GHz video, T-11</td>
+<td>Low</td>
+</tr>
+<tr>
+<td>R6</td>
+<td>Thermal camera export restrictions</td>
+<td>3</td>
+<td>4</td>
+<td>Early ECCN confirmation, licences, 9 Hz fallback</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>R7</td>
+<td>RF power limits reduce range</td>
+<td>3</td>
+<td>3</td>
+<td>Higher-gain GCS antenna, licensed band if needed</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>R8</td>
+<td>Link interception / spoofing</td>
+<td>2</td>
+<td>4</td>
+<td>WFB-ng encryption, MAVLink 2 signing</td>
+<td>Low</td>
+</tr>
+<tr>
+<td>R9</td>
+<td>Cold battery voltage sag → brown-out</td>
+<td>3</td>
+<td>4</td>
+<td>Battery heating, DC-DC hold-up, low-voltage telemetry</td>
+<td>Low</td>
+</tr>
+</tbody>
+</table>
+<p>L = likelihood, I = impact (1–5), before mitigation.</p>
+<hr />
+<h1 id="13-bill-of-materials-prototype-flight">13. Bill of Materials (prototype → flight)</h1>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Item</th>
+<th>Prototype</th>
+<th>Flight</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>FPGA SOM</td>
+<td>KV260 kit (K26 C-grade)</td>
+<td><strong>K26 I-grade</strong> on custom/industrial carrier</td>
+<td>VCU on both</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Companion computer</td>
+<td>Raspberry Pi 5 8 GB</td>
+<td><strong>Raspberry Pi CM5</strong> + carrier</td>
+<td>Wider temperature range</td>
+</tr>
+<tr>
+<td>3</td>
+<td>EO camera</td>
+<td>AR1335 (existing) or IMX219</td>
+<td>Same, ruggedised lens mount</td>
+<td>MIPI CSI-2</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Thermal camera</td>
+<td>FLIR Boson 640 60 Hz (USB)</td>
+<td>Boson 640 (CMOS/MIPI interface option)</td>
+<td>Export-controlled</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Radio (air)</td>
+<td>2× RTL8812AU/EU (WFB-ng)</td>
+<td>WFB-ng or COFDM MIMO radio</td>
+<td>FEC, no ARQ</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Antennas (air)</td>
+<td>2× CP omni, opposite sides</td>
+<td>Same, radome-protected</td>
+<td>Circular polarisation</td>
+</tr>
+<tr>
+<td>7</td>
+<td>GCS receiver</td>
+<td>2× RTL8812 + 2 antennas, mast</td>
+<td>2–4 branch diversity, tracking antenna 16–19 dBi</td>
+<td>MRC/selection</td>
+</tr>
+<tr>
+<td>8</td>
+<td>GCS computer</td>
+<td>Laptop with NVIDIA GPU</td>
+<td>Rugged PC / Jetson + sunlight-readable display</td>
+<td>HW decode</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Power</td>
+<td>Bench supplies</td>
+<td>Wide-input DC-DC with hold-up, battery heater</td>
+<td>−30 °C operation</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Enclosure</td>
+<td>Open frame</td>
+<td>IP67 aluminium, heat-pipe, heater pad, breather</td>
+<td>Conduction-cooled</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="14-conclusions">14. Conclusions</h1>
+<ol>
+<li><strong>Feasibility.</strong> The existing KV260 tri-modal platform is projected to have enough programmable-logic headroom to add hardware fusion and to use the on-chip VCU encoder. BRAM is the only tight resource and has clear mitigations.</li>
+<li><strong>Performance.</strong> Moving from software MJPEG over TCP to VCU H.264/H.265 over an FEC radio link is projected to reduce glass-to-glass latency by a factor of ~3, to ~47 ms p50, and to raise delivered resolution and frame rate to the sensors' native limits.</li>
+<li><strong>Robustness.</strong> Environmental degradation enters the video chain almost entirely through <strong>packet loss, jitter and capacity shortfall</strong>. The combination of receive diversity, circular polarisation, FEC, slices with GDR, a short transmit queue and adaptive bitrate addresses each of these, as shown in Figs. 4, 12, 13 and 15.</li>
+<li><strong>Hardware grade.</strong> The development kit parts are not suitable for the target climate. The flight build must use industrial-grade parts with a conduction-cooled, sealed enclosure.</li>
+<li><strong>Next step.</strong> Execute Phases 1–4 (baseline measurement and FPGA integration). This converts the projected resource and latency figures into measured results before committing to the flight hardware.</li>
+</ol>
+<hr />
+<h1 id="appendix-a-model-assumptions">Appendix A – Model Assumptions</h1>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Key assumptions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Latency budget / Monte Carlo</td>
+<td>Per-stage distributions centred on the ranges in Fig. 7; independent stages; uniform display phase 0–16.7 ms</td>
+</tr>
+<tr>
+<td>Link budget</td>
+<td>Free-space path loss; EIRP 26 dBm; GCS 10 dBi; 3 dB losses; typical 802.11 MCS sensitivities (20 MHz)</td>
+</tr>
+<tr>
+<td>Two-ray</td>
+<td>Flat reflecting surface; reflection coefficient −0.95 (water) and −0.4 (dry ground); drone 30 m, GCS 1.5 m</td>
+</tr>
+<tr>
+<td>Diversity</td>
+<td>Rayleigh fading, independent branches, ideal MRC</td>
+</tr>
+<tr>
+<td>FEC</td>
+<td>Reed-Solomon erasure code, independent packet loss, 14 packets/frame</td>
+</tr>
+<tr>
+<td>Adaptive simulation</td>
+<td>60 fps, capacity random walk + two scripted events, 200 ms measurement lag, 250 ms lateness threshold</td>
+</tr>
+<tr>
+<td>Resource estimate</td>
+<td>Typical HLS/IP utilisation for comparable blocks; excludes resources freed by removing the second camera path</td>
+</tr>
+</tbody>
+</table>
+<p>All figures are regenerated by <code>docs/make_figures.py</code>.</p>
+<h1 id="appendix-b-glossary">Appendix B – Glossary</h1>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AGC</td>
+<td>Automatic gain control (mapping raw thermal counts to display range)</td>
+</tr>
+<tr>
+<td>ARQ</td>
+<td>Automatic repeat request (retransmission)</td>
+</tr>
+<tr>
+<td>CBR</td>
+<td>Constant bitrate</td>
+</tr>
+<tr>
+<td>CMA</td>
+<td>Contiguous memory allocator (Linux DMA memory pool)</td>
+</tr>
+<tr>
+<td>CP</td>
+<td>Circular polarisation</td>
+</tr>
+<tr>
+<td>DPU</td>
+<td>Deep-learning processing unit (AMD Vitis AI accelerator)</td>
+</tr>
+<tr>
+<td>FEC</td>
+<td>Forward error correction</td>
+</tr>
+<tr>
+<td>GDR</td>
+<td>Gradual decoder refresh (intra refresh)</td>
+</tr>
+<tr>
+<td>HLS</td>
+<td>High-level synthesis</td>
+</tr>
+<tr>
+<td>MCS</td>
+<td>Modulation and coding scheme</td>
+</tr>
+<tr>
+<td>MRC</td>
+<td>Maximal-ratio combining</td>
+</tr>
+<tr>
+<td>PL / PS</td>
+<td>Programmable logic / processing system (Zynq)</td>
+</tr>
+<tr>
+<td>VCU</td>
+<td>Video codec unit (hardened H.264/H.265 codec in Zynq UltraScale+ EV)</td>
+</tr>
+<tr>
+<td>WFB-ng</td>
+<td>Wifibroadcast next generation (open-source FEC video link)</td>
+</tr>
+</tbody>
+</table>
+<h1 id="appendix-c-references">Appendix C – References</h1>
+<ol>
+<li>AMD, <em>Kria K26 SOM Data Sheet</em> (DS987) and <em>KV260 Vision AI Starter Kit User Guide</em> (UG1089).</li>
+<li>AMD, <em>H.264/H.265 Video Codec Unit LogiCORE IP Product Guide</em> (PG252).</li>
+<li>AMD, <em>Zynq UltraScale+ MPSoC VCU TRD</em> – low-latency design examples.</li>
+<li>AMD, <em>DPUCZDX8G for Zynq UltraScale+ MPSoCs Product Guide</em> (PG338).</li>
+<li>Teledyne FLIR, <em>Boson Product Datasheet</em> and Electronic Interface Control Document.</li>
+<li>Raspberry Pi Ltd, <em>Raspberry Pi 5 Product Brief</em> and <em>Compute Module 5 Datasheet</em>.</li>
+<li>WFB-ng project documentation, github.com/svpcom/wfb-ng.</li>
+<li>US DoD, <em>MIL-STD-810H Environmental Engineering Considerations and Laboratory Tests</em>.</li>
+<li>ITU-R P.838 (rain attenuation) and ITU-R P.526 (diffraction / Fresnel zones).</li>
+<li>Internal: <em>Tri-Modal EO/IR Autonomous Surveillance &amp; Target Acquisition Platform (Kria KV260)</em> documentation.</li>
+</ol>
+<h1 id="appendix-d-raw-model-outputs">Appendix D – Raw Model Outputs</h1>
+<p>Verbatim output of <code>docs/make_figures.py</code> (file <code>docs/figures/model_results.txt</code>). All values are <em>projected</em> from the models in Appendix A unless stated as measured in §11.1.</p>
+<pre><code class="language-text">pkts_per_frame=14 blocks=2
+sim_fix_fps=33.70
+sim_ad_fps=59.76
+sim_fix_p95=1030.31
+sim_ad_p95=47.00
+sim_fix_fade_fps=0.85
+sim_ad_fade_fps=58.95
+mc_cur_p50=157.0 mc_cur_p95=261.1
+mc_pi_p50=325.9 mc_pi_p95=530.8
+mc_pr_p50=46.8 mc_pr_p95=57.9
+
+</code></pre>
+<h1 id="appendix-e-repository-readme-and-quick-start">Appendix E – Repository README and Quick Start</h1>
+<h2 id="low-latency-thermal-visible-fusion-downlink-fpga-raspberry-pi-5">Low-Latency Thermal + Visible Fusion Downlink (FPGA + Raspberry Pi 5)</h2>
+<p>Goal: lowest glass-to-glass latency and highest frame rate from drone cameras to the
+Ground Control Station (GCS), robust to multipath/reflections and extreme climates.</p>
+<h3 id="1-block-diagram">1. Block diagram</h3>
+<pre><code class="language-mermaid">flowchart LR
+  subgraph AIR[&quot;Airborne unit (sealed, conduction-cooled enclosure)&quot;]
+    VIS[&quot;Visible camera\nMIPI CSI-2 1080p60 / 4K30&quot;] --&gt; MIPI
+    THM[&quot;Thermal core\nFLIR Boson 640 @60Hz\n(CMOS/USB/MIPI)&quot;] --&gt; TIF
+    subgraph FPGA[&quot;AMD Kria K26 SOM (industrial, -40..+100C Tj)&quot;]
+      MIPI[&quot;MIPI CSI-2 Rx + ISP&quot;] --&gt; FUS
+      TIF[&quot;Thermal Rx + AGC&quot;] --&gt; SC[&quot;VPSS scaler\n640x512 -&gt; 1920x1080&quot;] --&gt; FUS
+      FUS[&quot;fusion_top (HLS)\nalign + colormap + alpha blend\nline-streaming, &lt;1 ms&quot;] --&gt; CSC[&quot;VPSS RGB-&gt;NV12&quot;]
+      CSC --&gt; VCU[&quot;VCU H.264/H.265\nlow-latency, 8 slices,\nGDR, no B-frames&quot;]
+      VCU --&gt; PKT[&quot;RTP + FEC packetiser\n(WFB-ng on A53 cores)&quot;]
+    end
+    PKT --&gt; RADIO[&quot;Radio: WFB-ng (802.11 inj.)\nor Doodle Labs / Microhard MIMO\n2x2, antenna diversity&quot;]
+    RPI[&quot;Raspberry Pi 5 / CM5\nMAVLink router, AI analytics,\nlink-adaptation controller&quot;] &lt;--&gt;|&quot;GbE / PCIe&quot;| FPGA
+    FC[&quot;Flight controller\n(PX4/ArduPilot)&quot;] &lt;--&gt;|UART MAVLink| RPI
+  end
+  RADIO -. &quot;RF link (FEC, no ARQ)&quot; .-&gt; GRX
+  subgraph GCS[&quot;Ground Control Station&quot;]
+    GRX[&quot;Diversity Rx\n(2+ antennas)&quot;] --&gt; DEC[&quot;HW decoder\nNVDEC / VA-API\njitterbuffer 0-20 ms&quot;] --&gt; DISP[&quot;QGroundControl / display&quot;]
+  end
+</code></pre>
+<p>Key principle: <strong>video never touches the Pi 5</strong> (the Pi 5 has no H.264/H.265 hardware
+encoder). The Pi handles control, telemetry, analytics and adaptive bitrate decisions.</p>
+<h3 id="2-latency-budget-1080p60-target">2. Latency budget (1080p60, target)</h3>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Pi-5-only (sw x264)</th>
+<th>FPGA path</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sensor exposure + readout</td>
+<td>16.7 ms</td>
+<td>16.7 ms</td>
+</tr>
+<tr>
+<td>ISP / fusion</td>
+<td>17–33 ms (frame-buffered)</td>
+<td>~0.5 ms (line-streamed)</td>
+</tr>
+<tr>
+<td>Encode</td>
+<td>60–150 ms</td>
+<td>4–8 ms (slice output, 8 slices)</td>
+</tr>
+<tr>
+<td>Packetise + FEC</td>
+<td>2–5 ms</td>
+<td>1–3 ms</td>
+</tr>
+<tr>
+<td>Air link (incl. multipath)</td>
+<td>50–300 ms (ARQ retries)</td>
+<td>2–10 ms (FEC, no retries)</td>
+</tr>
+<tr>
+<td>GCS jitter buffer + decode</td>
+<td>50–200 ms</td>
+<td>5–20 ms</td>
+</tr>
+<tr>
+<td>Display (60 Hz)</td>
+<td>8–16 ms</td>
+<td>8–16 ms</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td><strong>~200–700 ms</strong></td>
+<td><strong>~40–75 ms</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Note: the remaining floor is set by sensor exposure and the display refresh rate. Use a
+120 Hz display and 120 fps visible sensor to get under 40 ms.</p>
+<h3 id="3-countering-reflections-harsh-environment">3. Countering reflections / harsh environment</h3>
+<ul>
+<li><strong>FEC instead of retransmission</strong>: WFB-ng <code>k/n = 8/12</code> (tolerates 33 % packet loss with no
+  retransmission delay). Raise <code>n</code> adaptively when the measured loss rises.</li>
+<li><strong>Intra-refresh (GDR)</strong> instead of periodic IDR frames: no large I-frame bursts, so a lost
+  packet heals within ~0.5 s with no freeze.</li>
+<li><strong>Slices</strong>: 8 slices per frame, so a lost packet corrupts 1/8 of one frame only.</li>
+<li><strong>Spatial diversity + MIMO</strong>: 2x2 MIMO on the aircraft, 2–4 antennas with maximal-ratio
+  combining (MRC) at the ground station. COFDM radios (e.g. Doodle Labs Mesh Rider) tolerate
+  multipath better than single-carrier radios.</li>
+<li><strong>Adaptive bitrate</strong>: the Pi 5 reads link RSSI/loss (<code>tools/link_monitor.py</code>) and lowers VCU
+  <code>target-bitrate</code> before the link saturates. Queuing at the radio is the main hidden
+  latency source.</li>
+<li><strong>Thermal</strong>: industrial K26 (I-grade), Pi CM5 rather than Pi 5 board, conformal coat,
+  heater pad + thermostat for &lt; -20 °C, heat-pipe to the airframe for &gt; +50 °C.</li>
+</ul>
+<h3 id="4-bill-of-materials-prototype">4. Bill of materials (prototype)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Item</th>
+<th>Part</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>FPGA SoM</td>
+<td>AMD Kria <strong>K26 I-grade</strong> (SK-KV260 for bench)</td>
+<td>VCU: H.264/H.265 4K60</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Carrier</td>
+<td>KV260 (bench) → custom carrier (flight)</td>
+<td>MIPI x2, GbE, PCIe</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Companion</td>
+<td>Raspberry Pi 5 8 GB (bench) / <strong>CM5</strong> (flight)</td>
+<td>MAVLink, AI, link adaptation</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Visible camera</td>
+<td>Sony IMX477/IMX678 MIPI module</td>
+<td>1080p60+, global shutter optional</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Thermal camera</td>
+<td>Teledyne FLIR Boson 640 (60 Hz)</td>
+<td><strong>ITAR/EAR controlled at &gt; 9 Hz</strong></td>
+</tr>
+<tr>
+<td>6</td>
+<td>Radio</td>
+<td>WFB-ng + RTL8812AU/EU pair, or Doodle Labs Mesh Rider</td>
+<td>FEC, no ARQ</td>
+</tr>
+<tr>
+<td>7</td>
+<td>GCS decoder</td>
+<td>PC with NVIDIA GPU (NVDEC) or Jetson</td>
+<td>HW H.265 decode</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Power</td>
+<td>12 V → 5 V/5 A (Pi), 12 V (K26) DC-DC, wide-temp</td>
+<td></td>
+</tr>
+<tr>
+<td>9</td>
+<td>Enclosure</td>
+<td>IP67 aluminium, thermal pads, heater</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="5-repository-layout">5. Repository layout</h3>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fpga/hls/</code></td>
+<td><code>fusion_top</code> HLS kernel (thermal colormap + alpha blend) with a C-simulation testbench</td>
+</tr>
+<tr>
+<td><code>kria/stream_tx.sh</code></td>
+<td>VCU low-latency H.264/H.265 encode → RTP/UDP (or WFB-ng)</td>
+</tr>
+<tr>
+<td><code>ground/stream_rx.sh</code></td>
+<td>GCS low-latency receive + HW decode</td>
+</tr>
+<tr>
+<td><code>rpi5/mavlink-router.conf</code></td>
+<td>Telemetry routing on the Pi 5</td>
+</tr>
+<tr>
+<td><code>tools/link_monitor.py</code></td>
+<td>RTP loss/jitter monitor for adaptive bitrate decisions</td>
+</tr>
+</tbody>
+</table>
+<h3 id="6-quick-start">6. Quick start</h3>
+<pre><code class="language-bash">## 1. Fusion kernel C-simulation (any Linux, g++)
+make -C fpga/hls test         # writes fused.ppm
+
+## 2. Vitis HLS synthesis (on a Vitis 2023.2+ host)
+cd fpga/hls &amp;&amp; vitis_hls -f run_hls.tcl
+
+## 3. On the Kria (PetaLinux / Ubuntu with VCU firmware loaded)
+./kria/stream_tx.sh --codec h265 --host 192.168.1.10 --bitrate 8000
+
+## 4. On the GCS
+./ground/stream_rx.sh --codec h265
+
+## 5. Link monitor (GCS side, mirror port)
+python3 tools/link_monitor.py --port 5601
+</code></pre>
+<p>Bench test without hardware: <code>./kria/stream_tx.sh --test --sw ...</code> uses <code>videotestsrc</code> +
+<code>x264enc</code>/<code>x265enc</code> so the full pipeline can be checked on a PC.</p>
+<h3 id="7-measuring-glass-to-glass-latency">7. Measuring glass-to-glass latency</h3>
+<p>Point the camera at a screen showing a millisecond clock. Photograph the clock and the GCS display
+together with a high-speed phone camera and subtract the two times. Repeat 20×, report p50/p95.
+Run the test at minimum and maximum operating temperature.</p>
+<h1 id="appendix-f-prototype-source-code-listings">Appendix F – Prototype Source Code Listings</h1>
+<p>Complete source of the prototype referenced in §5–§10. Verified on the bench: HLS C-simulation passes (<code>make -C fpga/hls test</code>), shell scripts are shellcheck-clean, and the software-encode loopback (<code>stream_tx.sh --sw --test</code> → <code>stream_rx.sh</code>) decodes H.264/H.265 end to end.</p>
+<h2 id="hls-fusion-kernel">HLS fusion kernel</h2>
+<h3 class="file" id="fpgahlsfusionh"><code>fpga/hls/fusion.h</code></h3>
+<pre><code class="language-cpp">#pragma once
+#include &lt;cstdint&gt;
+
+#ifdef USE_HLS_SHIM
+#include &quot;hls_shim.h&quot;
+#else
+#include &lt;ap_axi_sdata.h&gt;
+#include &lt;hls_stream.h&gt;
+#endif
+
+// AXI4-Stream video (UG934): TUSER[0] = start of frame, TLAST = end of line.
+// Visible / output pixels: 24-bit RGB packed as R[23:16] G[15:8] B[7:0].
+// Thermal pixels: 16-bit radiometric counts (e.g. FLIR Boson Y16), already
+// scaled to the visible resolution and registered by the VPSS upstream.
+typedef ap_axiu&lt;24, 1, 0, 0&gt; rgb_pkt;
+typedef ap_axiu&lt;16, 1, 0, 0&gt; thm_pkt;
+
+constexpr int MAX_W = 3840;
+constexpr int MAX_H = 2160;
+
+// Register map (AXI4-Lite), all updatable per frame by the Pi 5 / A53:
+//   width, height : active frame size
+//   t_low, t_high : thermal AGC window in raw counts (t_high &gt; t_low)
+//   alpha         : thermal overlay opacity 0..255
+//   hot_thresh    : overlay only pixels with normalised heat &gt;= hot_thresh
+//                   (0 = overlay everywhere, e.g. 180 = hot spots only)
+void fusion_top(hls::stream&lt;rgb_pkt&gt;&amp; vis_in, hls::stream&lt;thm_pkt&gt;&amp; thm_in,
+                hls::stream&lt;rgb_pkt&gt;&amp; out, uint16_t width, uint16_t height,
+                uint16_t t_low, uint16_t t_high, uint8_t alpha,
+                uint8_t hot_thresh);
+</code></pre>
+<h3 class="file" id="fpgahlsfusioncpp"><code>fpga/hls/fusion.cpp</code></h3>
+<pre><code class="language-cpp">#include &quot;fusion.h&quot;
+
+static inline uint8_t clamp_u8(int v) {
+  return v &lt; 0 ? 0 : (v &gt; 255 ? 255 : static_cast&lt;uint8_t&gt;(v));
+}
+
+// Ironbow-style palette: black -&gt; blue/purple -&gt; red -&gt; orange -&gt; yellow -&gt; white.
+// Piecewise-linear, so no BRAM LUT is needed.
+static void ironbow(uint8_t v, uint8_t&amp; r, uint8_t&amp; g, uint8_t&amp; b) {
+#pragma HLS INLINE
+  int x = v;
+  if (x &lt; 64) {
+    r = clamp_u8(x * 2);
+    g = 0;
+    b = clamp_u8(x * 3);
+  } else if (x &lt; 128) {
+    r = clamp_u8(128 + (x - 64) * 2);
+    g = 0;
+    b = clamp_u8(192 - (x - 64) * 3);
+  } else if (x &lt; 192) {
+    r = 255;
+    g = clamp_u8((x - 128) * 3);
+    b = 0;
+  } else {
+    r = 255;
+    g = clamp_u8(192 + (x - 192));
+    b = clamp_u8((x - 192) * 4);
+  }
+}
+
+void fusion_top(hls::stream&lt;rgb_pkt&gt;&amp; vis_in, hls::stream&lt;thm_pkt&gt;&amp; thm_in,
+                hls::stream&lt;rgb_pkt&gt;&amp; out, uint16_t width, uint16_t height,
+                uint16_t t_low, uint16_t t_high, uint8_t alpha,
+                uint8_t hot_thresh) {
+#pragma HLS INTERFACE mode = axis port = vis_in
+#pragma HLS INTERFACE mode = axis port = thm_in
+#pragma HLS INTERFACE mode = axis port = out
+#pragma HLS INTERFACE mode = s_axilite port = width
+#pragma HLS INTERFACE mode = s_axilite port = height
+#pragma HLS INTERFACE mode = s_axilite port = t_low
+#pragma HLS INTERFACE mode = s_axilite port = t_high
+#pragma HLS INTERFACE mode = s_axilite port = alpha
+#pragma HLS INTERFACE mode = s_axilite port = hot_thresh
+#pragma HLS INTERFACE mode = s_axilite port = return
+
+  // Per-frame AGC gain in Q16, so the per-pixel path has no divider.
+  uint32_t span = (t_high &gt; t_low) ? static_cast&lt;uint32_t&gt;(t_high - t_low) : 1u;
+  uint32_t gain_q16 = (255u &lt;&lt; 16) / span;
+
+rows:
+  for (uint16_t y = 0; y &lt; height; y++) {
+#pragma HLS LOOP_TRIPCOUNT min = 1 max = MAX_H
+  cols:
+    for (uint16_t x = 0; x &lt; width; x++) {
+#pragma HLS LOOP_TRIPCOUNT min = 1 max = MAX_W
+#pragma HLS PIPELINE II = 1
+      rgb_pkt vp = vis_in.read();
+      thm_pkt tp = thm_in.read();
+
+      uint32_t vrgb = static_cast&lt;uint32_t&gt;(vp.data);
+      int vr = (vrgb &gt;&gt; 16) &amp; 0xFF;
+      int vg = (vrgb &gt;&gt; 8) &amp; 0xFF;
+      int vb = vrgb &amp; 0xFF;
+
+      uint32_t raw = static_cast&lt;uint32_t&gt;(tp.data) &amp; 0xFFFF;
+      uint32_t rel = raw &gt; t_low ? raw - t_low : 0;
+      uint32_t heat32 = (rel * gain_q16) &gt;&gt; 16;
+      uint8_t heat = heat32 &gt; 255 ? 255 : static_cast&lt;uint8_t&gt;(heat32);
+
+      uint8_t tr, tg, tb;
+      ironbow(heat, tr, tg, tb);
+
+      int a = (heat &gt;= hot_thresh) ? alpha : 0;
+      int ia = 255 - a;
+      // (x*255 + 127) / 255 approximated by (x + 128 + (x &gt;&gt; 8)) &gt;&gt; 8.
+      auto mix = [&amp;](int v, int t) {
+        int s = v * ia + t * a;
+        return clamp_u8((s + 128 + (s &gt;&gt; 8)) &gt;&gt; 8);
+      };
+
+      rgb_pkt op;
+      op.data = (static_cast&lt;uint32_t&gt;(mix(vr, tr)) &lt;&lt; 16) |
+                (static_cast&lt;uint32_t&gt;(mix(vg, tg)) &lt;&lt; 8) |
+                static_cast&lt;uint32_t&gt;(mix(vb, tb));
+      op.keep = 0x7;
+      op.strb = 0x7;
+      op.user = (x == 0 &amp;&amp; y == 0) ? 1 : 0;
+      op.last = (x == width - 1) ? 1 : 0;
+      out.write(op);
+    }
+  }
+}
+</code></pre>
+<h3 class="file" id="fpgahlsfusion_tbcpp"><code>fpga/hls/fusion_tb.cpp</code></h3>
+<pre><code class="language-cpp">// C-simulation testbench: synthetic visible gradient + thermal hot spot.
+// Checks stream framing and blend behaviour, writes fused.ppm for inspection.
+#include &lt;cstdio&gt;
+#include &lt;cstdlib&gt;
+#include &lt;vector&gt;
+
+#include &quot;fusion.h&quot;
+
+static int failures = 0;
+#define CHECK(cond, ...)                 \
+  do {                                   \
+    if (!(cond)) {                       \
+      std::printf(&quot;FAIL: &quot; __VA_ARGS__); \
+      std::printf(&quot;\n&quot;);                 \
+      failures++;                        \
+    }                                    \
+  } while (0)
+
+int main() {
+  const uint16_t W = 320, H = 240;
+  const uint16_t T_LOW = 7000, T_HIGH = 9000;
+  const int CX = 200, CY = 120, R = 30;
+
+  hls::stream&lt;rgb_pkt&gt; vis, out;
+  hls::stream&lt;thm_pkt&gt; thm;
+
+  for (int y = 0; y &lt; H; y++) {
+    for (int x = 0; x &lt; W; x++) {
+      uint8_t g = static_cast&lt;uint8_t&gt;(x * 255 / (W - 1));
+      rgb_pkt v;
+      v.data = (uint32_t(g) &lt;&lt; 16) | (uint32_t(g) &lt;&lt; 8) | g;
+      v.user = (x == 0 &amp;&amp; y == 0);
+      v.last = (x == W - 1);
+      vis.write(v);
+
+      int dx = x - CX, dy = y - CY;
+      bool hot = dx * dx + dy * dy &lt;= R * R;
+      thm_pkt t;
+      t.data = hot ? 9500 : 7200;  // hot spot saturates the AGC window
+      t.user = v.user;
+      t.last = v.last;
+      thm.write(t);
+    }
+  }
+
+  // Hot-spot-only overlay: threshold 180, 75 % opacity.
+  fusion_top(vis, thm, out, W, H, T_LOW, T_HIGH, 192, 180);
+
+  CHECK(vis.empty() &amp;&amp; thm.empty(), &quot;inputs not fully consumed&quot;);
+  CHECK(out.size() == size_t(W) * H, &quot;output size %zu&quot;, out.size());
+
+  std::vector&lt;uint32_t&gt; img(size_t(W) * H);
+  for (int y = 0; y &lt; H; y++) {
+    for (int x = 0; x &lt; W; x++) {
+      rgb_pkt o = out.read();
+      CHECK(o.user == (x == 0 &amp;&amp; y == 0), &quot;TUSER wrong at %d,%d&quot;, x, y);
+      CHECK(o.last == (x == W - 1), &quot;TLAST wrong at %d,%d&quot;, x, y);
+      img[size_t(y) * W + x] = static_cast&lt;uint32_t&gt;(o.data) &amp; 0xFFFFFF;
+    }
+  }
+
+  // Cold background below threshold must pass the visible pixel through unchanged.
+  uint32_t bg = img[10 * W + 10];
+  uint8_t g10 = static_cast&lt;uint8_t&gt;(10 * 255 / (W - 1));
+  CHECK(bg == ((uint32_t(g10) &lt;&lt; 16) | (uint32_t(g10) &lt;&lt; 8) | g10),
+        &quot;background altered: %06x&quot;, bg);
+
+  // Hot-spot centre: heat=255 -&gt; palette white; blended with the visible grey.
+  uint32_t c = img[size_t(CY) * W + CX];
+  uint8_t gc = static_cast&lt;uint8_t&gt;(CX * 255 / (W - 1));
+  int r = (c &gt;&gt; 16) &amp; 0xFF, b = c &amp; 0xFF;
+  CHECK(r &gt; gc &amp;&amp; r &gt;= 230, &quot;hot spot red not boosted: %06x (vis %u)&quot;, c, gc);
+  CHECK(b &gt; gc, &quot;hot spot not whitened: %06x&quot;, c);
+
+  FILE* f = std::fopen(&quot;fused.ppm&quot;, &quot;wb&quot;);
+  if (f) {
+    std::fprintf(f, &quot;P6\n%d %d\n255\n&quot;, W, H);
+    for (uint32_t p : img) {
+      unsigned char px[3] = {uint8_t(p &gt;&gt; 16), uint8_t(p &gt;&gt; 8), uint8_t(p)};
+      std::fwrite(px, 1, 3, f);
+    }
+    std::fclose(f);
+  }
+
+  if (failures) {
+    std::printf(&quot;%d check(s) failed\n&quot;, failures);
+    return EXIT_FAILURE;
+  }
+  std::printf(&quot;PASS: %dx%d fused, centre=%06x, bg=%06x -&gt; fused.ppm\n&quot;, W, H, c, bg);
+  return EXIT_SUCCESS;
+}
+</code></pre>
+<h3 class="file" id="fpgahlshls_shimh"><code>fpga/hls/hls_shim.h</code></h3>
+<pre><code class="language-cpp">// Minimal stand-in for Vitis HLS headers so the kernel can be C-simulated with
+// plain g++. Not used during real HLS synthesis (USE_HLS_SHIM is undefined there).
+#pragma once
+#include &lt;cstdint&gt;
+#include &lt;queue&gt;
+#include &lt;stdexcept&gt;
+
+namespace hls {
+template &lt;typename T&gt;
+class stream {
+ public:
+  void write(const T&amp; v) { q_.push(v); }
+  T read() {
+    if (q_.empty()) throw std::runtime_error(&quot;hls::stream read on empty stream&quot;);
+    T v = q_.front();
+    q_.pop();
+    return v;
+  }
+  bool empty() const { return q_.empty(); }
+  size_t size() const { return q_.size(); }
+
+ private:
+  std::queue&lt;T&gt; q_;
+};
+}  // namespace hls
+
+template &lt;int W, int U, int I, int D&gt;
+struct ap_axiu {
+  uint64_t data = 0;
+  uint8_t keep = 0xFF;
+  uint8_t strb = 0xFF;
+  uint8_t user = 0;
+  uint8_t last = 0;
+  uint8_t id = 0;
+  uint8_t dest = 0;
+};
+</code></pre>
+<h3 class="file" id="fpgahlsmakefile"><code>fpga/hls/Makefile</code></h3>
+<pre><code class="language-makefile">CXX ?= g++
+CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wno-unknown-pragmas -Wno-unused-label -DUSE_HLS_SHIM
+
+fusion_csim: fusion.cpp fusion_tb.cpp fusion.h hls_shim.h
+    $(CXX) $(CXXFLAGS) -o $@ fusion.cpp fusion_tb.cpp
+
+test: fusion_csim
+    ./fusion_csim
+
+clean:
+    rm -f fusion_csim fused.ppm
+
+.PHONY: test clean
+</code></pre>
+<h3 class="file" id="fpgahlsrun_hlstcl"><code>fpga/hls/run_hls.tcl</code></h3>
+<pre><code class="language-tcl"># Vitis HLS 2023.2+: synthesise fusion_top for Kria K26 at 300 MHz
+# (II=1 at 300 MHz handles 4K60 = ~533 Mpix/s only with 2 px/clk; 1080p60 / 4K30 fit as is).
+open_project -reset fusion_prj
+set_top fusion_top
+add_files fusion.cpp
+add_files -tb fusion_tb.cpp
+open_solution -reset sol1 -flow_target vivado
+set_part xck26-sfvc784-2LV-c
+create_clock -period 3.33 -name default
+csim_design
+csynth_design
+export_design -format ip_catalog -vendor drone -library video -version 1.0
+exit
+</code></pre>
+<h2 id="air-side-kria-k26-raspberry-pi-5">Air side (Kria K26 / Raspberry Pi 5)</h2>
+<h3 class="file" id="kriastream_txsh"><code>kria/stream_tx.sh</code></h3>
+<pre><code class="language-bash">#!/usr/bin/env bash
+# Airborne low-latency encoder + RTP sender.
+#   Kria K26 (default): fused NV12 from the FPGA video pipeline -&gt; VCU HW encoder.
+#   --sw / --test     : software encoder / test source for bench checks on any PC.
+set -euo pipefail
+
+CODEC=h265          # h264 | h265
+HOST=127.0.0.1      # GCS IP (ignored with --wfb)
+PORT=5600
+DEVICE=/dev/video0  # V4L2 node of the fusion output (framebuffer write IP)
+WIDTH=1920
+HEIGHT=1080
+FPS=60
+BITRATE=8000        # kbps; lowered by the Pi 5 when link quality drops
+SLICES=8
+LL_MEM=0            # 1 = XLNXLL sub-frame latency mode (needs sync IP in the design)
+WFB=0               # 1 = send to local wfb_tx (FEC radio link) instead of direct UDP
+SW=0
+TEST=0
+DRY=0
+
+usage() {
+  cat &lt;&lt;EOF
+Usage: $0 [options]
+  --codec h264|h265   (default $CODEC)
+  --host IP --port N  RTP destination (default $HOST:$PORT)
+  --device /dev/videoN  fusion output node (default $DEVICE)
+  --size WxH --fps N  (default ${WIDTH}x${HEIGHT}@${FPS})
+  --bitrate KBPS      (default $BITRATE)
+  --slices N          VCU slices per frame (default $SLICES)
+  --ll                XLNXLL sub-frame low-latency memory mode
+  --wfb               output to wfb_tx on 127.0.0.1:5600
+  --sw                software encoder (x264/x265) instead of the VCU
+  --test              videotestsrc with clock overlay instead of the camera
+  --dry-run           print the pipeline only
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case &quot;$1&quot; in
+    --codec) CODEC=&quot;$2&quot;; shift 2 ;;
+    --host) HOST=&quot;$2&quot;; shift 2 ;;
+    --port) PORT=&quot;$2&quot;; shift 2 ;;
+    --device) DEVICE=&quot;$2&quot;; shift 2 ;;
+    --size) WIDTH=&quot;${2%x*}&quot;; HEIGHT=&quot;${2#*x}&quot;; shift 2 ;;
+    --fps) FPS=&quot;$2&quot;; shift 2 ;;
+    --bitrate) BITRATE=&quot;$2&quot;; shift 2 ;;
+    --slices) SLICES=&quot;$2&quot;; shift 2 ;;
+    --ll) LL_MEM=1; shift ;;
+    --wfb) WFB=1; shift ;;
+    --sw) SW=1; shift ;;
+    --test) TEST=1; shift ;;
+    --dry-run) DRY=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo &quot;Unknown option: $1&quot; &gt;&amp;2; usage &gt;&amp;2; exit 2 ;;
+  esac
+done
+
+[[ &quot;$CODEC&quot; == h264 || &quot;$CODEC&quot; == h265 ]] || { echo &quot;codec must be h264 or h265&quot; &gt;&amp;2; exit 2; }
+if [[ $WFB -eq 1 ]]; then HOST=127.0.0.1; PORT=5600; fi
+
+MEM=&quot;&quot;
+[[ $LL_MEM -eq 1 ]] &amp;&amp; MEM=&quot;(memory:XLNXLL)&quot;
+
+if [[ $TEST -eq 1 ]]; then
+  SRC=&quot;videotestsrc is-live=true pattern=ball ! video/x-raw,format=NV12,width=$WIDTH,height=$HEIGHT,framerate=$FPS/1 ! clockoverlay time-format=%H:%M:%S halignment=left valignment=top font-desc=\&quot;Sans 36\&quot; ! timeoverlay halignment=right valignment=top font-desc=\&quot;Sans 36\&quot;&quot;
+else
+  SRC=&quot;v4l2src device=$DEVICE io-mode=4 do-timestamp=true ! video/x-raw$MEM,format=NV12,width=$WIDTH,height=$HEIGHT,framerate=$FPS/1&quot;
+fi
+
+if [[ $SW -eq 1 ]]; then
+  # Bench only: x264/x265 zero-latency, intra refresh, no B-frames.
+  if [[ $CODEC == h264 ]]; then
+    ENC=&quot;x264enc tune=zerolatency speed-preset=ultrafast bitrate=$BITRATE key-int-max=$((FPS * 2)) intra-refresh=true bframes=0 sliced-threads=true ! video/x-h264,profile=baseline,stream-format=byte-stream&quot;
+  else
+    ENC=&quot;videoconvert ! video/x-raw,format=I420 ! x265enc tune=zerolatency speed-preset=ultrafast bitrate=$BITRATE key-int-max=$((FPS * 2)) ! video/x-h265,stream-format=byte-stream&quot;
+  fi
+else
+  # Zynq UltraScale+ VCU low-latency settings (PG252 / Xilinx VCU low-latency TRD):
+  #  - low-delay-p GOP (no B-frames), CBR low-latency rate control
+  #  - GDR intra refresh: no IDR bursts, self-heals after packet loss
+  #  - N slices emitted as soon as encoded (alignment=nal)
+  ENC=&quot;omx${CODEC}enc control-rate=low-latency target-bitrate=$BITRATE gop-mode=low-delay-p gdr-mode=horizontal periodicity-idr=$((FPS * 4)) num-slices=$SLICES prefetch-buffer=true cpb-size=500 initial-delay=250 filler-data=false ! video/x-$CODEC,alignment=nal&quot;
+fi
+
+PAY=&quot;rtp${CODEC}pay pt=96 mtu=1200 config-interval=1 aggregate-mode=zero-latency&quot;
+SINK=&quot;udpsink host=$HOST port=$PORT sync=false async=false qos-dscp=46 buffer-size=2097152&quot;
+
+PIPELINE=&quot;$SRC ! queue max-size-buffers=1 leaky=downstream ! $ENC ! ${CODEC}parse ! $PAY ! $SINK&quot;
+
+echo &quot;gst-launch-1.0 -e $PIPELINE&quot;
+[[ $DRY -eq 1 ]] &amp;&amp; exit 0
+# shellcheck disable=SC2086
+eval exec gst-launch-1.0 -e $PIPELINE
+</code></pre>
+<h3 class="file" id="rpi5mavlink-routerconf"><code>rpi5/mavlink-router.conf</code></h3>
+<pre><code class="language-ini"># mavlink-router config for the Raspberry Pi 5 / CM5 companion computer.
+# Install: https://github.com/mavlink-router/mavlink-router  -&gt; /etc/mavlink-router/main.conf
+[General]
+TcpServerPort = 5760
+ReportStats = false
+
+# Flight controller (PX4 / ArduPilot) on the Pi 5 UART
+[UartEndpoint fc]
+Device = /dev/ttyAMA0
+Baud = 921600
+
+# Telemetry to the GCS over the radio link (WFB-ng tunnel or radio IP)
+[UdpEndpoint gcs]
+Mode = Normal
+Address = 192.168.1.10
+Port = 14550
+
+# Local consumers (analytics, link-adaptation controller)
+[UdpEndpoint local]
+Mode = Server
+Address = 127.0.0.1
+Port = 14551
+</code></pre>
+<h2 id="ground-control-station">Ground Control Station</h2>
+<h3 class="file" id="groundstream_rxsh"><code>ground/stream_rx.sh</code></h3>
+<pre><code class="language-bash">#!/usr/bin/env bash
+# Ground Control Station low-latency RTP receiver + decoder.
+# Tees raw RTP to 127.0.0.1:5601 for tools/link_monitor.py.
+set -euo pipefail
+
+CODEC=h265
+PORT=5600
+DECODER=auto      # auto | nv | vaapi | sw
+JITTER_MS=10      # 0-20 ms; raise only if the display stutters
+MONITOR_PORT=5601
+SINK=autovideosink
+DRY=0
+
+usage() {
+  cat &lt;&lt;EOF
+Usage: $0 [--codec h264|h265] [--port N] [--decoder auto|nv|vaapi|sw]
+          [--jitter MS] [--monitor-port N|0] [--sink ELEMENT] [--dry-run]
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case &quot;$1&quot; in
+    --codec) CODEC=&quot;$2&quot;; shift 2 ;;
+    --port) PORT=&quot;$2&quot;; shift 2 ;;
+    --decoder) DECODER=&quot;$2&quot;; shift 2 ;;
+    --jitter) JITTER_MS=&quot;$2&quot;; shift 2 ;;
+    --monitor-port) MONITOR_PORT=&quot;$2&quot;; shift 2 ;;
+    --sink) SINK=&quot;$2&quot;; shift 2 ;;
+    --dry-run) DRY=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo &quot;Unknown option: $1&quot; &gt;&amp;2; usage &gt;&amp;2; exit 2 ;;
+  esac
+done
+
+[[ &quot;$CODEC&quot; == h264 || &quot;$CODEC&quot; == h265 ]] || { echo &quot;codec must be h264 or h265&quot; &gt;&amp;2; exit 2; }
+ENCNAME=$([[ $CODEC == h264 ]] &amp;&amp; echo H264 || echo H265)
+
+has() { gst-inspect-1.0 &quot;$1&quot; &gt;/dev/null 2&gt;&amp;1; }
+
+if [[ $DECODER == auto ]]; then
+  if command -v gst-inspect-1.0 &gt;/dev/null &amp;&amp; has &quot;nv${CODEC}dec&quot;; then DECODER=nv
+  elif command -v gst-inspect-1.0 &gt;/dev/null &amp;&amp; has &quot;va${CODEC}dec&quot;; then DECODER=vaapi
+  else DECODER=sw; fi
+fi
+
+case &quot;$DECODER&quot; in
+  nv) DEC=&quot;nv${CODEC}dec&quot; ;;
+  vaapi) DEC=&quot;va${CODEC}dec&quot; ;;
+  sw) DEC=&quot;avdec_${CODEC} max-threads=1 output-corrupt=true&quot; ;;
+  *) echo &quot;bad decoder: $DECODER&quot; &gt;&amp;2; exit 2 ;;
+esac
+
+CAPS=&quot;application/x-rtp,media=video,clock-rate=90000,encoding-name=$ENCNAME,payload=96&quot;
+SRC=&quot;udpsrc port=$PORT buffer-size=2097152 caps=\&quot;$CAPS\&quot;&quot;
+DECODE=&quot;rtpjitterbuffer latency=$JITTER_MS drop-on-latency=true ! rtp${CODEC}depay ! ${CODEC}parse ! $DEC ! videoconvert ! fpsdisplaysink video-sink=$SINK sync=false text-overlay=true&quot;
+
+if [[ &quot;$MONITOR_PORT&quot; != 0 ]]; then
+  PIPELINE=&quot;$SRC ! tee name=t t. ! queue leaky=downstream ! udpsink host=127.0.0.1 port=$MONITOR_PORT sync=false async=false t. ! queue max-size-buffers=0 max-size-time=0 ! $DECODE&quot;
+else
+  PIPELINE=&quot;$SRC ! $DECODE&quot;
+fi
+
+echo &quot;gst-launch-1.0 $PIPELINE&quot;
+[[ $DRY -eq 1 ]] &amp;&amp; exit 0
+# shellcheck disable=SC2086
+eval exec gst-launch-1.0 $PIPELINE
+</code></pre>
+<h3 class="file" id="toolslink_monitorpy"><code>tools/link_monitor.py</code></h3>
+<pre><code class="language-python">#!/usr/bin/env python3
+&quot;&quot;&quot;RTP link monitor: packet loss, reordering, inter-arrival jitter (RFC 3550)
+and throughput, printed once per interval.
+
+Intended use: run on the GCS (fed by ground/stream_rx.sh --monitor-port) and
+send the JSON summary to the Pi 5, which lowers the VCU bitrate / raises FEC
+redundancy when loss or jitter grows (e.g. under multipath fading).
+&quot;&quot;&quot;
+import argparse
+import json
+import socket
+import struct
+import sys
+import time
+
+RTP_CLOCK = 90000
+
+
+class RtpStats:
+    def __init__(self):
+        self.reset_interval()
+        self.jitter = 0.0
+        self.last_transit = None
+        self.highest_seq = None
+
+    def reset_interval(self):
+        self.received = 0
+        self.expected = 0
+        self.reordered = 0
+        self.bytes = 0
+
+    def on_packet(self, data: bytes, arrival: float) -&gt; None:
+        if len(data) &lt; 12 or (data[0] &gt;&gt; 6) != 2:
+            return
+        seq, ts = struct.unpack(&quot;!HI&quot;, data[2:8])
+        self.received += 1
+        self.bytes += len(data)
+
+        if self.highest_seq is None:
+            self.highest_seq = seq
+            self.expected += 1
+        else:
+            delta = (seq - self.highest_seq) &amp; 0xFFFF
+            if delta == 0 or delta &gt;= 0x8000:
+                self.reordered += 1  # duplicate or late packet
+            else:
+                self.expected += delta
+                self.highest_seq = seq
+
+        transit = arrival * RTP_CLOCK - ts
+        if self.last_transit is not None:
+            d = abs(transit - self.last_transit)
+            # Skip wraps of the 32-bit RTP timestamp.
+            if d &lt; RTP_CLOCK * 10:
+                self.jitter += (d - self.jitter) / 16.0
+        self.last_transit = transit
+
+    def summary(self, interval: float) -&gt; dict:
+        lost = max(self.expected - self.received + self.reordered, 0)
+        loss = (lost / self.expected * 100.0) if self.expected else 0.0
+        return {
+            &quot;t&quot;: round(time.time(), 3),
+            &quot;pkts&quot;: self.received,
+            &quot;loss_pct&quot;: round(loss, 2),
+            &quot;reordered&quot;: self.reordered,
+            &quot;jitter_ms&quot;: round(self.jitter / RTP_CLOCK * 1000.0, 3),
+            &quot;kbps&quot;: round(self.bytes * 8 / interval / 1000.0, 1),
+        }
+
+
+def main(argv=None) -&gt; int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument(&quot;--port&quot;, type=int, default=5601)
+    ap.add_argument(&quot;--bind&quot;, default=&quot;127.0.0.1&quot;)
+    ap.add_argument(&quot;--interval&quot;, type=float, default=1.0)
+    ap.add_argument(&quot;--forward&quot;, help=&quot;host:port to send JSON summaries to (e.g. the Pi 5)&quot;)
+    ap.add_argument(&quot;--count&quot;, type=int, default=0, help=&quot;stop after N reports (0 = forever)&quot;)
+    args = ap.parse_args(argv)
+
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.bind((args.bind, args.port))
+    sock.settimeout(0.1)
+
+    fwd = None
+    if args.forward:
+        host, port = args.forward.rsplit(&quot;:&quot;, 1)
+        fwd = (socket.socket(socket.AF_INET, socket.SOCK_DGRAM), (host, int(port)))
+
+    stats = RtpStats()
+    next_report = time.monotonic() + args.interval
+    reports = 0
+    try:
+        while True:
+            try:
+                data = sock.recv(65535)
+                stats.on_packet(data, time.monotonic())
+            except socket.timeout:
+                pass
+            now = time.monotonic()
+            if now &gt;= next_report:
+                line = json.dumps(stats.summary(args.interval))
+                print(line, flush=True)
+                if fwd:
+                    fwd[0].sendto(line.encode(), fwd[1])
+                stats.reset_interval()
+                next_report = now + args.interval
+                reports += 1
+                if args.count and reports &gt;= args.count:
+                    return 0
+    except KeyboardInterrupt:
+        return 0
+
+
+if __name__ == &quot;__main__&quot;:
+    sys.exit(main())
+</code></pre>
+<h2 id="documentation-tooling">Documentation tooling</h2>
+<h3 class="file" id="docsmake_figurespy"><code>docs/make_figures.py</code></h3>
+<pre><code class="language-python">#!/usr/bin/env python3
+&quot;&quot;&quot;Generate all report figures (block diagrams + analytical/simulated graphs).
+
+Every graph is produced from an explicit model with stated assumptions so the
+figures are reproducible:  python3 make_figures.py  -&gt; figures/*.png
+&quot;&quot;&quot;
+import math
+import os
+import subprocess
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use(&quot;Agg&quot;)
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE / &quot;figures&quot;
+OUT.mkdir(exist_ok=True)
+
+NAVY, BLUE, TEAL, ORANGE, RED, GREY, GREEN = (
+    &quot;#1f3b5c&quot;, &quot;#2f6fb0&quot;, &quot;#1b9e8f&quot;, &quot;#e0782b&quot;, &quot;#c0392b&quot;, &quot;#8a8f98&quot;, &quot;#2e8b57&quot;)
+plt.rcParams.update({
+    &quot;font.family&quot;: &quot;DejaVu Sans&quot;, &quot;font.size&quot;: 9.5, &quot;axes.titlesize&quot;: 11,
+    &quot;axes.titleweight&quot;: &quot;bold&quot;, &quot;axes.grid&quot;: True, &quot;grid.alpha&quot;: 0.3,
+    &quot;axes.spines.top&quot;: False, &quot;axes.spines.right&quot;: False, &quot;figure.dpi&quot;: 100,
+})
+
+
+def save(fig, name):
+    fig.tight_layout()
+    fig.savefig(OUT / name, dpi=200, bbox_inches=&quot;tight&quot;)
+    plt.close(fig)
+
+
+def dot(name, src):
+    subprocess.run([&quot;dot&quot;, &quot;-Tpng&quot;, &quot;-Gdpi=200&quot;, &quot;-o&quot;, str(OUT / name)],
+                   input=src.encode(), check=True)
+
+
+# --------------------------------------------------------------------------
+# Block diagrams (Graphviz)
+# --------------------------------------------------------------------------
+COMMON = '''
+  graph [fontname=&quot;DejaVu Sans&quot;, fontsize=11, nodesep=0.35, ranksep=0.45, bgcolor=white];
+  node  [fontname=&quot;DejaVu Sans&quot;, fontsize=10, shape=box, style=&quot;rounded,filled&quot;, fillcolor=&quot;#eef3f9&quot;, color=&quot;#1f3b5c&quot;, penwidth=1.2];
+  edge  [fontname=&quot;DejaVu Sans&quot;, fontsize=8.5, color=&quot;#1f3b5c&quot;, penwidth=1.2];
+'''
+
+dot(&quot;fig01_system_architecture.png&quot;, f'''digraph G {{ {COMMON} rankdir=LR;
+  subgraph cluster_air {{ label=&quot;AIRBORNE UNIT  (sealed IP67 enclosure, conduction-cooled)&quot;; style=&quot;rounded,dashed&quot;; color=&quot;#1f3b5c&quot;; fontcolor=&quot;#1f3b5c&quot;;
+    eo  [label=&quot;EO camera\\nMIPI CSI-2\\n(AR1335 1080p30 /\\nIMX219 720p60)&quot;, fillcolor=&quot;#fff4e6&quot;];
+    ir  [label=&quot;Thermal camera\\nFLIR Boson 640\\n60 Hz (USB 3.0)&quot;, fillcolor=&quot;#fff4e6&quot;];
+    subgraph cluster_k26 {{ label=&quot;Kria K26 SOM (XCK26 Zynq UltraScale+ EV)&quot;; style=&quot;rounded,filled&quot;; fillcolor=&quot;#f6f8fb&quot;; color=&quot;#2f6fb0&quot;;
+      pl  [label=&quot;Programmable Logic\\nCSI-2 Rx + ISP | thermal_proc\\nfusion_top (align + blend)\\nDPU B1152 (AI)&quot;, fillcolor=&quot;#dbe8f6&quot;];
+      vcu [label=&quot;VCU hard block\\nH.264 / H.265\\nlow-latency, slices, GDR&quot;, fillcolor=&quot;#d5f0ea&quot;];
+      ps  [label=&quot;ARM A53 Linux\\nGStreamer RTP + FEC\\n(WFB-ng tx)&quot;, fillcolor=&quot;#dbe8f6&quot;];
+    }}
+    rpi [label=&quot;Raspberry Pi 5 / CM5\\nMAVLink router\\nlink-adaptation ctrl\\nanalytics&quot;, fillcolor=&quot;#efe8f7&quot;];
+    fc  [label=&quot;Flight controller\\nPX4 / ArduPilot&quot;, fillcolor=&quot;#f2f2f2&quot;];
+    radio [label=&quot;Radio\\n5.8 GHz, 2x2 MIMO\\nFEC, no ARQ\\ncirc. polarised&quot;, fillcolor=&quot;#fde2e0&quot;];
+  }}
+  subgraph cluster_gcs {{ label=&quot;GROUND CONTROL STATION&quot;; style=&quot;rounded,dashed&quot;; color=&quot;#1f3b5c&quot;; fontcolor=&quot;#1f3b5c&quot;;
+    grx [label=&quot;Diversity receiver\\n2-4 antennas on mast\\n(MRC / selection)&quot;, fillcolor=&quot;#fde2e0&quot;];
+    dec [label=&quot;FEC decode\\njitter buffer 10-30 ms\\nHW decoder (NVDEC/VA-API)&quot;, fillcolor=&quot;#d5f0ea&quot;];
+    mon [label=&quot;link_monitor.py\\nloss / jitter / kbps&quot;, fillcolor=&quot;#efe8f7&quot;];
+    ui  [label=&quot;QGroundControl /\\noperator display&quot;, fillcolor=&quot;#f2f2f2&quot;];
+  }}
+  eo -&gt; pl [label=&quot;MIPI&quot;]; ir -&gt; ps [label=&quot;USB3 UVC&quot;]; ps -&gt; pl [label=&quot;thermal\\nframes (DMA)&quot;];
+  pl -&gt; vcu [label=&quot;NV12 fused\\n(sub-frame)&quot;]; vcu -&gt; ps [label=&quot;NAL slices&quot;]; ps -&gt; radio [label=&quot;RTP+FEC&quot;];
+  rpi -&gt; ps [label=&quot;bitrate / FEC\\nset-points&quot;, dir=both, style=dashed]; fc -&gt; rpi [label=&quot;MAVLink&quot;, dir=both];
+  radio -&gt; grx [label=&quot;RF link&quot;, style=bold, color=&quot;#c0392b&quot;, fontcolor=&quot;#c0392b&quot;];
+  grx -&gt; dec -&gt; ui; dec -&gt; mon [style=dashed];
+  mon -&gt; rpi [label=&quot;link report\\n(uplink, 5 Hz)&quot;, style=dashed, constraint=false, color=&quot;#6b4fa0&quot;, fontcolor=&quot;#6b4fa0&quot;];
+}}''')
+
+dot(&quot;fig02_fpga_datapath.png&quot;, f'''digraph G {{ {COMMON} rankdir=LR;
+  subgraph cluster_pl {{ label=&quot;PROGRAMMABLE LOGIC (modified dualcam_dpu overlay)&quot;; style=&quot;rounded&quot;; color=&quot;#2f6fb0&quot;;
+    csi  [label=&quot;MIPI CSI-2 Rx\\n(existing)&quot;];
+    isp  [label=&quot;ISP / AP1302 path\\n(existing)&quot;];
+    fbr  [label=&quot;Thermal frame reader\\n(AXI-MM -&gt; AXIS)\\nlatest-frame, 60 Hz&quot;, fillcolor=&quot;#d5f0ea&quot;];
+    up   [label=&quot;2-tap bilinear upscaler\\n640x512 -&gt; EO size\\n(2 line buffers, LUTRAM)&quot;, fillcolor=&quot;#d5f0ea&quot;];
+    fus  [label=&quot;fusion_top (HLS)\\nAGC + ironbow + alpha\\nII=1, 2 px/clk&quot;, fillcolor=&quot;#d5f0ea&quot;];
+    csc  [label=&quot;RGB -&gt; NV12\\n(in fusion IP)&quot;, fillcolor=&quot;#d5f0ea&quot;];
+    sync [label=&quot;AXI frame-buffer write\\n+ sync IP (XLNXLL)&quot;, fillcolor=&quot;#d5f0ea&quot;];
+    tp   [label=&quot;thermal_proc\\n(existing hotspot IP)&quot;];
+    dpu  [label=&quot;DPU B1152\\n(existing AI)&quot;];
+  }}
+  subgraph cluster_hard {{ label=&quot;HARDENED BLOCKS&quot;; style=&quot;rounded&quot;; color=&quot;#1b9e8f&quot;;
+    vcu [label=&quot;VCU encoder (hard block)\\nonly a small PL wrapper\\n+ optional URAM enc. buffer&quot;, fillcolor=&quot;#c9ece4&quot;];
+  }}
+  ddr [label=&quot;DDR4 4 GB\\nCMA 1.5 GB&quot;, shape=cylinder, fillcolor=&quot;#f2f2f2&quot;];
+  csi -&gt; isp; isp -&gt; fus [label=&quot;AXIS EO&quot;];
+  ddr -&gt; fbr [label=&quot;HP port&quot;]; fbr -&gt; up [label=&quot;AXIS IR&quot;]; up -&gt; fus;
+  fus -&gt; csc; csc -&gt; sync; sync -&gt; ddr [label=&quot;HP port&quot;];
+  ddr -&gt; vcu [label=&quot;slice-sync read&quot;]; vcu -&gt; ddr [label=&quot;bitstream&quot;];
+  ddr -&gt; tp [dir=both, style=dashed]; ddr -&gt; dpu [dir=both, style=dashed, label=&quot;AI frames\\n(decoupled)&quot;];
+  legend [shape=note, fillcolor=&quot;#ffffff&quot;, label=&quot;Teal = new IP for this build\\nBlue = reused from tri-modal design\\nAI path is decoupled: video never waits for DPU&quot;];
+}}''')
+
+dot(&quot;fig03_adaptation_fsm.png&quot;, f'''digraph G {{ {COMMON} rankdir=LR;
+  node [shape=box, style=&quot;rounded,filled&quot;];
+  N [label=&quot;NOMINAL\\nbitrate 8-12 Mb/s\\nFEC 8/12\\njitter buf 10 ms&quot;, fillcolor=&quot;#d5f0ea&quot;];
+  D [label=&quot;DEGRADED\\nbitrate x0.6\\nFEC 8/16\\njitter buf 20 ms&quot;, fillcolor=&quot;#fff4e6&quot;];
+  S [label=&quot;SURVIVAL\\n720p30 / thermal-only\\n2-3 Mb/s, FEC 8/20\\nIDR on request&quot;, fillcolor=&quot;#fde2e0&quot;];
+  N -&gt; D [label=&quot;loss &gt; 5 %  or\\njitter &gt; 15 ms  or\\nkbps &lt; 0.8 x target (2 s)&quot;];
+  D -&gt; S [label=&quot;loss &gt; 15 %  or\\nRSSI &lt; sens + 6 dB&quot;];
+  S -&gt; D [label=&quot;loss &lt; 3 % for 5 s&quot;];
+  D -&gt; N [label=&quot;loss &lt; 1 % and\\njitter &lt; 5 ms for 5 s&quot;];
+  N -&gt; N [label=&quot;+5 % bitrate / 2 s\\nwhile headroom&quot;];
+}}''')
+
+dot(&quot;fig04_threat_mitigation_map.png&quot;, f'''digraph G {{ {COMMON} rankdir=LR; ranksep=0.9; nodesep=0.12;
+  node [width=2.4];
+  subgraph cluster_c {{ label=&quot;ENVIRONMENTAL / OPERATIONAL CAUSE&quot;; color=&quot;#c0392b&quot;; fontcolor=&quot;#c0392b&quot;; style=rounded;
+    c1 [label=&quot;Multipath / reflections&quot;, fillcolor=&quot;#fde2e0&quot;]; c2 [label=&quot;Fresnel blockage, terrain, foliage&quot;, fillcolor=&quot;#fde2e0&quot;];
+    c3 [label=&quot;RF interference / jamming&quot;, fillcolor=&quot;#fde2e0&quot;]; c4 [label=&quot;Antenna nulls (bank/yaw)&quot;, fillcolor=&quot;#fde2e0&quot;];
+    c5 [label=&quot;Heat / sun load&quot;, fillcolor=&quot;#fde2e0&quot;]; c6 [label=&quot;Cold / icing&quot;, fillcolor=&quot;#fde2e0&quot;];
+    c7 [label=&quot;Rain, dust, humidity&quot;, fillcolor=&quot;#fde2e0&quot;]; c8 [label=&quot;Vibration / shock&quot;, fillcolor=&quot;#fde2e0&quot;];
+    c9 [label=&quot;High-entropy scenes\\n(rain, smoke, fast motion)&quot;, fillcolor=&quot;#fde2e0&quot;]; c10 [label=&quot;Range / path loss&quot;, fillcolor=&quot;#fde2e0&quot;]; }}
+  subgraph cluster_e {{ label=&quot;EFFECT ON LINK / SYSTEM&quot;; color=&quot;#e0782b&quot;; fontcolor=&quot;#e0782b&quot;; style=rounded;
+    e1 [label=&quot;Packet loss bursts&quot;, fillcolor=&quot;#fff4e6&quot;]; e2 [label=&quot;Jitter&quot;, fillcolor=&quot;#fff4e6&quot;];
+    e3 [label=&quot;Capacity &lt; bitrate\\n(queue build-up)&quot;, fillcolor=&quot;#fff4e6&quot;]; e4 [label=&quot;Thermal throttling /\\nbrown-out / resets&quot;, fillcolor=&quot;#fff4e6&quot;]; }}
+  subgraph cluster_m {{ label=&quot;MITIGATION IN THIS BUILD&quot;; color=&quot;#1b9e8f&quot;; fontcolor=&quot;#1b9e8f&quot;; style=rounded;
+    m1 [label=&quot;FEC (WFB-ng), no ARQ&quot;, fillcolor=&quot;#d5f0ea&quot;]; m2 [label=&quot;2x2 MIMO + GCS diversity,\\ncirc. polarisation, mast&quot;, fillcolor=&quot;#d5f0ea&quot;];
+    m3 [label=&quot;Slices + GDR intra-refresh&quot;, fillcolor=&quot;#d5f0ea&quot;]; m4 [label=&quot;Adaptive bitrate / FEC FSM&quot;, fillcolor=&quot;#d5f0ea&quot;];
+    m5 [label=&quot;Small adaptive jitter buffer&quot;, fillcolor=&quot;#d5f0ea&quot;]; m6 [label=&quot;Industrial K26 / CM5,\\nheater, heat-pipe, conformal coat&quot;, fillcolor=&quot;#d5f0ea&quot;];
+    m7 [label=&quot;Shielded USB3, 5.8 GHz,\\nchannel scan&quot;, fillcolor=&quot;#d5f0ea&quot;]; m8 [label=&quot;Locking connectors,\\nisolators, potting&quot;, fillcolor=&quot;#d5f0ea&quot;]; }}
+  c1 -&gt; e1; c1 -&gt; e2; c2 -&gt; e1; c2 -&gt; e3; c3 -&gt; e1; c3 -&gt; e3; c4 -&gt; e1; c10 -&gt; e3; c9 -&gt; e3;
+  c5 -&gt; e4; c6 -&gt; e4; c7 -&gt; e4; c8 -&gt; e4; c7 -&gt; e1 [style=dashed];
+  e1 -&gt; m1; e1 -&gt; m2; e1 -&gt; m3; e2 -&gt; m5; e3 -&gt; m4; e3 -&gt; m2; e4 -&gt; m6; e4 -&gt; m8; c3 -&gt; m7 [style=dashed, constraint=false];
+}}''')
+
+dot(&quot;fig05_build_process.png&quot;, f'''digraph G {{ {COMMON} rankdir=LR; nodesep=0.25;
+  node [width=1.9];
+  a [label=&quot;1. Baseline\\nmeasure current\\ntri-modal system&quot;];
+  b [label=&quot;2. HLS IP\\nfusion_top C-sim\\n-&gt; synth -&gt; cosim&quot;];
+  c [label=&quot;3. Vivado\\nadd VCU + reader +\\nfusion, keep DPU&quot;];
+  d [label=&quot;4. Timing &amp;\\nutilisation\\nclosure (&lt;80 % LUT)&quot;];
+  e [label=&quot;5. Overlay\\nbit.bin + dtbo +\\nxclbin (xmutil)&quot;];
+  f [label=&quot;6. Software\\nGStreamer VCU,\\nWFB-ng, Pi 5 ctrl&quot;];
+  g [label=&quot;7. Bench V&amp;V\\nlatency, fps,\\nloss injection&quot;];
+  h [label=&quot;8. Environmental\\nchamber, vibration,\\nEMI&quot;];
+  i [label=&quot;9. Field trials\\nrange, multipath,\\nweather&quot;];
+  a -&gt; b -&gt; c -&gt; d -&gt; e -&gt; f -&gt; g -&gt; h -&gt; i;
+  d -&gt; c [label=&quot;BRAM/timing fail&quot;, style=dashed, color=&quot;#c0392b&quot;, fontcolor=&quot;#c0392b&quot;];
+  g -&gt; f [label=&quot;tune&quot;, style=dashed, color=&quot;#c0392b&quot;, fontcolor=&quot;#c0392b&quot;];
+}}''')
+
+dot(&quot;fig06_test_setup.png&quot;, f'''digraph G {{ {COMMON} rankdir=LR;
+  clk [label=&quot;Reference display\\nms clock / LED\\n(240 Hz)&quot;, fillcolor=&quot;#fff4e6&quot;];
+  dut [label=&quot;Air unit (DUT)\\nEO + thermal +\\nKria + Pi 5&quot;, fillcolor=&quot;#dbe8f6&quot;];
+  att [label=&quot;RF path\\nprogrammable attenuator\\n+ channel emulator\\n(fading, loss)&quot;, fillcolor=&quot;#fde2e0&quot;];
+  gcs [label=&quot;GCS receiver\\n+ display&quot;, fillcolor=&quot;#d5f0ea&quot;];
+  cam [label=&quot;High-speed camera\\n(240-960 fps)\\nsees clock + GCS&quot;, fillcolor=&quot;#efe8f7&quot;];
+  log [label=&quot;Logger\\nlink_monitor JSON,\\nfps, temps, RSSI&quot;, fillcolor=&quot;#f2f2f2&quot;];
+  ch  [label=&quot;Climatic chamber\\n-30 C ... +55 C&quot;, shape=note, fillcolor=&quot;#ffffff&quot;];
+  clk -&gt; dut [label=&quot;optical&quot;]; dut -&gt; att [label=&quot;RF coax&quot;]; att -&gt; gcs; gcs -&gt; cam [label=&quot;optical&quot;]; clk -&gt; cam [label=&quot;optical&quot;];
+  gcs -&gt; log; dut -&gt; log [style=dashed]; ch -&gt; dut [style=dotted, arrowhead=none];
+}}''')
+
+# --------------------------------------------------------------------------
+# Graphs
+# --------------------------------------------------------------------------
+
+# Fig 7: latency budget comparison (stacked bars, midpoint of stated ranges)
+stages = [&quot;Sensor exposure+readout&quot;, &quot;ISP / fusion&quot;, &quot;Encode&quot;, &quot;Packetise + FEC&quot;,
+          &quot;Air link (incl. retries)&quot;, &quot;GCS buffer + decode&quot;, &quot;Display&quot;]
+designs = {
+    &quot;Current tri-modal\n(MJPEG 640x360, HTTP)&quot;: [33, 15, 20, 2, 60, 40, 12],
+    &quot;Pi 5 only\n(software x264)&quot;: [17, 25, 100, 3, 120, 100, 12],
+    &quot;Proposed\n(K26 VCU + FEC)&quot;: [17, 0.5, 6, 2, 6, 12, 12],
+}
+colors = [GREY, BLUE, ORANGE, TEAL, RED, &quot;#6b4fa0&quot;, NAVY]
+fig, ax = plt.subplots(figsize=(8.5, 3.8))
+left = np.zeros(len(designs))
+names = list(designs)
+for i, s in enumerate(stages):
+    vals = np.array([designs[n][i] for n in names])
+    ax.barh(names, vals, left=left, color=colors[i], label=s, edgecolor=&quot;white&quot;)
+    left += vals
+for y, tot in enumerate(left):
+    ax.text(tot + 4, y, f&quot;~{tot:.0f} ms&quot;, va=&quot;center&quot;, fontweight=&quot;bold&quot;)
+ax.set_xlabel(&quot;Glass-to-glass latency (ms) - midpoint estimates&quot;)
+ax.set_title(&quot;Latency budget by stage&quot;)
+ax.set_xlim(0, max(left) * 1.18)
+ax.invert_yaxis()
+ax.legend(ncol=4, fontsize=7.5, loc=&quot;upper center&quot;, bbox_to_anchor=(0.5, -0.2), frameon=False)
+save(fig, &quot;fig07_latency_budget.png&quot;)
+
+# Fig 8: FPGA utilisation current vs projected
+res = [&quot;LUT&quot;, &quot;FF&quot;, &quot;BRAM&quot;, &quot;URAM&quot;, &quot;DSP&quot;]
+total = np.array([117120, 234240, 144, 64, 1248])
+used = np.array([64890, 91039, 117.5, 40, 290])
+add_lo = np.array([10000, 12000, 3, 4, 15])
+add_hi = np.array([17000, 24000, 11, 8, 30])
+cur = used / total * 100
+proj_mid = (used + (add_lo + add_hi) / 2) / total * 100
+err = (add_hi - add_lo) / 2 / total * 100
+x = np.arange(len(res))
+fig, ax = plt.subplots(figsize=(7.5, 3.6))
+ax.bar(x - 0.18, cur, 0.36, color=BLUE, label=&quot;Current (dualcam_dpu_v30)&quot;)
+ax.bar(x + 0.18, proj_mid, 0.36, color=ORANGE, yerr=err, capsize=4, label=&quot;Projected (+VCU, reader, fusion)&quot;)
+ax.axhline(80, color=RED, ls=&quot;--&quot;, lw=1)
+ax.text(4.45, 81.5, &quot;80 % routing guideline&quot;, color=RED, ha=&quot;right&quot;, fontsize=8)
+for i in range(len(res)):
+    ax.text(x[i] - 0.18, cur[i] + 1.5, f&quot;{cur[i]:.0f}%&quot;, ha=&quot;center&quot;, fontsize=8)
+    ax.text(x[i] + 0.18, proj_mid[i] + err[i] + 1.5, f&quot;{proj_mid[i]:.0f}%&quot;, ha=&quot;center&quot;, fontsize=8)
+ax.set_xticks(x, res)
+ax.set_ylabel(&quot;Utilisation of XCK26 (%)&quot;)
+ax.set_ylim(0, 105)
+ax.set_title(&quot;PL resource utilisation: current vs projected&quot;)
+ax.legend(loc=&quot;upper left&quot;, fontsize=8)
+save(fig, &quot;fig08_fpga_utilisation.png&quot;)
+
+# Fig 9: link budget vs distance (5.8 GHz)
+f_hz = 5.8e9
+d = np.logspace(np.log10(50), np.log10(10000), 400)
+fspl = 20 * np.log10(d) + 20 * np.log10(f_hz) - 147.55
+eirp, g_rx, losses = 23 + 3, 10, 3          # dBm, dBi, dB (cables/connectors/body)
+pr = eirp + g_rx - losses - fspl
+fig, ax = plt.subplots(figsize=(7.5, 3.8))
+ax.semilogx(d, pr, color=NAVY, lw=2, label=&quot;Received power (free space)&quot;)
+ax.fill_between(d, pr - 20, pr, color=RED, alpha=0.08, label=&quot;Multipath fade envelope (up to 20 dB)&quot;)
+for sens, lab, c in [(-89, &quot;MCS1 QPSK-1/2 (~13 Mb/s PHY)&quot;, TEAL), (-84, &quot;MCS3 16QAM-1/2 (~26 Mb/s)&quot;, ORANGE), (-77, &quot;MCS5 64QAM-2/3 (~52 Mb/s)&quot;, RED)]:
+    ax.axhline(sens, color=c, ls=&quot;--&quot;, lw=1)
+    ax.text(55, sens + 0.8, f&quot;{lab}: {sens} dBm&quot;, color=c, fontsize=7.5)
+    d10 = 10 ** ((eirp + g_rx - losses - (sens + 10) + 147.55 - 20 * np.log10(f_hz)) / 20)
+    ax.plot(d10, sens + 10, &quot;o&quot;, color=c)
+ax.set_xlabel(&quot;Distance (m)&quot;)
+ax.set_ylabel(&quot;Received power (dBm)&quot;)
+ax.set_title(&quot;5.8 GHz link budget  (EIRP 26 dBm, GCS 10 dBi, 3 dB losses)&quot;)
+ax.set_ylim(-100, -30)
+ax.legend(loc=&quot;upper right&quot;, fontsize=8)
+ax.text(60, -97, &quot;Dots: range where 10 dB fade margin remains&quot;, fontsize=7.5, color=GREY)
+save(fig, &quot;fig09_link_budget.png&quot;)
+
+# Fig 10: two-ray multipath model
+lam = 3e8 / f_hz
+def two_ray(d, ht, hr, gamma):
+    r_los = np.sqrt(d ** 2 + (ht - hr) ** 2)
+    r_ref = np.sqrt(d ** 2 + (ht + hr) ** 2)
+    phase = 2 * np.pi * (r_ref - r_los) / lam
+    field = 1 + gamma * (r_los / r_ref) * np.exp(-1j * phase)
+    return eirp + g_rx - losses - (20 * np.log10(4 * np.pi * r_los / lam)) + 20 * np.log10(np.abs(field))
+dd = np.linspace(100, 3000, 6000)
+fig, ax = plt.subplots(figsize=(7.5, 3.8))
+ax.plot(dd, two_ray(dd, 30, 1.5, -0.95), color=RED, lw=0.8, alpha=0.85, label=&quot;Over water, GCS antenna 1.5 m (Γ≈-0.95)&quot;)
+ax.plot(dd, two_ray(dd, 30, 1.5, -0.4), color=ORANGE, lw=0.8, alpha=0.9, label=&quot;Over dry ground, 1.5 m (Γ≈-0.4)&quot;)
+ax.plot(dd, eirp + g_rx - losses - (20 * np.log10(4 * np.pi * dd / lam)), color=NAVY, lw=2, label=&quot;Free space (no reflection)&quot;)
+ax.axhline(-79, color=TEAL, ls=&quot;--&quot;, lw=1)
+ax.text(2950, -77.5, &quot;MCS1 sensitivity + 10 dB&quot;, ha=&quot;right&quot;, color=TEAL, fontsize=8)
+ax.set_xlabel(&quot;Horizontal distance (m)  -  drone altitude 30 m&quot;)
+ax.set_ylabel(&quot;Received power (dBm)&quot;)
+ax.set_title(&quot;Two-ray ground-reflection model: multipath nulls&quot;)
+ax.set_ylim(-110, -40)
+ax.legend(fontsize=7.5, loc=&quot;lower left&quot;)
+save(fig, &quot;fig10_two_ray_multipath.png&quot;)
+
+# Fig 11: Fresnel zone radius at midpoint
+D = np.linspace(0.1, 10, 300)
+fig, ax = plt.subplots(figsize=(7.0, 3.4))
+for f, c in [(2.4, ORANGE), (5.8, BLUE)]:
+    r = 8.657 * np.sqrt(D / f)
+    ax.plot(D, r, color=c, lw=2, label=f&quot;{f} GHz first Fresnel radius&quot;)
+    ax.plot(D, 0.6 * r, color=c, lw=1, ls=&quot;--&quot;, label=f&quot;{f} GHz 60 % clearance&quot;)
+ax.set_xlabel(&quot;Link distance (km)&quot;)
+ax.set_ylabel(&quot;Radius at midpoint (m)&quot;)
+ax.set_title(&quot;Required clearance above terrain / obstacles&quot;)
+ax.legend(fontsize=8)
+save(fig, &quot;fig11_fresnel.png&quot;)
+
+# Fig 12: Rayleigh fading outage vs fade margin with diversity
+M = np.linspace(0, 30, 300)
+xm = 10 ** (-M / 10)
+fig, ax = plt.subplots(figsize=(7.0, 3.6))
+for L, c in [(1, RED), (2, ORANGE), (4, TEAL)]:
+    p = 1 - np.exp(-xm) * sum(xm ** k / math.factorial(k) for k in range(L))
+    ax.semilogy(M, p, color=c, lw=2, label=f&quot;{L}-branch MRC&quot; if L &gt; 1 else &quot;Single antenna&quot;)
+ax.semilogy(M, (1 - np.exp(-xm)) ** 2, color=ORANGE, ls=&quot;:&quot;, lw=1.5, label=&quot;2-branch selection&quot;)
+ax.axhline(1e-3, color=GREY, ls=&quot;--&quot;, lw=1)
+ax.text(29.5, 1.3e-3, &quot;0.1 % outage target&quot;, ha=&quot;right&quot;, color=GREY, fontsize=8)
+ax.set_ylim(1e-6, 1)
+ax.set_xlabel(&quot;Fade margin (dB)&quot;)
+ax.set_ylabel(&quot;Outage probability&quot;)
+ax.set_title(&quot;Rayleigh-fading outage: benefit of receive diversity&quot;)
+ax.legend(fontsize=8)
+save(fig, &quot;fig12_diversity_outage.png&quot;)
+
+# Fig 13: frame error rate vs packet loss with FEC
+def binom_tail(n, k, p):
+    &quot;&quot;&quot;P(more than n-k losses among n).&quot;&quot;&quot;
+    return sum(math.comb(n, j) * p ** j * (1 - p) ** (n - j) for j in range(n - k + 1, n + 1))
+ploss = np.linspace(0.0005, 0.35, 300)
+pkts_per_frame = int(8e6 / 60 / 8 / 1200) + 1   # 8 Mb/s, 60 fps, 1200 B packets
+blocks = math.ceil(pkts_per_frame / 8)
+fig, ax = plt.subplots(figsize=(7.0, 3.6))
+ax.semilogy(ploss * 100, 1 - (1 - ploss) ** pkts_per_frame, color=RED, lw=2, label=f&quot;No FEC ({pkts_per_frame} pkts/frame)&quot;)
+for n, c in [(12, ORANGE), (16, TEAL), (20, BLUE)]:
+    pb = np.array([binom_tail(n, 8, p) for p in ploss])
+    ax.semilogy(ploss * 100, 1 - (1 - pb) ** blocks, color=c, lw=2, label=f&quot;FEC k/n = 8/{n}&quot;)
+ax.axhline(0.01, color=GREY, ls=&quot;--&quot;, lw=1)
+ax.text(34, 0.013, &quot;1 % corrupted frames&quot;, ha=&quot;right&quot;, color=GREY, fontsize=8)
+ax.set_ylim(1e-7, 1.5)
+ax.set_xlabel(&quot;Random packet loss on air (%)&quot;)
+ax.set_ylabel(&quot;Frame error probability&quot;)
+ax.set_title(&quot;Frame errors vs packet loss (8 Mb/s, 1080p60, i.i.d. loss)&quot;)
+ax.legend(fontsize=8, loc=&quot;lower right&quot;)
+save(fig, &quot;fig13_fec_frame_error.png&quot;)
+
+# Fig 14: ARQ vs FEC latency vs loss
+pl = np.linspace(0, 0.3, 200)
+rtt, slot = 4.0, 1.2
+arq_mean = 3 + slot + rtt * pl / (1 - pl)
+arq_p99 = 3 + slot + rtt * np.ceil(np.log(0.01) / np.log(np.maximum(pl, 1e-9)) - 1).clip(0, 7)
+fec_lat = np.full_like(pl, 3 + slot + 1.3)
+fig, ax = plt.subplots(figsize=(7.0, 3.4))
+ax.plot(pl * 100, arq_mean, color=ORANGE, lw=2, label=&quot;ARQ (Wi-Fi retries) - mean&quot;)
+ax.step(pl * 100, arq_p99, color=RED, lw=2, where=&quot;post&quot;, label=&quot;ARQ - 99th percentile&quot;)
+ax.plot(pl * 100, fec_lat, color=TEAL, lw=2, label=&quot;FEC 8/12 - constant&quot;)
+ax.set_xlabel(&quot;Packet loss on air (%)&quot;)
+ax.set_ylabel(&quot;Per-packet air latency (ms)&quot;)
+ax.set_title(&quot;Why FEC beats retransmission for live video&quot;)
+ax.legend(fontsize=8)
+save(fig, &quot;fig14_arq_vs_fec.png&quot;)
+
+# Fig 15: adaptive bitrate simulation
+rng = np.random.default_rng(7)
+fps, T = 60, 180
+t = np.arange(0, T, 1 / fps)
+cap = 22 - 6 * t / T + rng.normal(0, 1.0, t.size).cumsum() * 0.02
+cap = np.convolve(np.pad(cap, 15, mode=&quot;edge&quot;), np.ones(30) / 30, mode=&quot;same&quot;)[15:-15]
+fade = (t &gt; 55) &amp; (t &lt; 72)
+interf = (t &gt; 118) &amp; (t &lt; 131)
+cap[fade] *= 0.22
+cap[interf] *= 0.35
+cap = np.clip(cap, 1.5, None)
+loss = np.where(fade, 0.18, np.where(interf, 0.10, 0.008))
+
+def run(adaptive):
+    q, rate, est = 0.0, 10.0, cap[0]
+    n_fec = 12
+    lat, delivered, rates = [], [], []
+    for i in range(t.size):
+        est += (cap[max(i - 12, 0)] - est) * 0.15            # 200 ms-lagged estimate
+        lmeas = loss[max(i - 12, 0)]
+        if adaptive:
+            n_fec = 12 if lmeas &lt; 0.05 else (16 if lmeas &lt; 0.15 else 20)
+            target = np.clip(0.7 * est * 8 / n_fec, 1.5, 12.0)   # budget includes FEC overhead
+            rate = target if target &lt; rate else min(rate * 1.0008, target)
+        on_air = rate * n_fec / 8 * (1.0 if adaptive else 1.0)
+        q = max(0.0, q + (on_air - cap[i]) / fps)               # Mbit in radio queue
+        qmax = 0.05 * cap[i] if adaptive else 4.0               # short 50 ms TX queue vs deep default Wi-Fi queue
+        overflow = q &gt; qmax
+        q = min(q, qmax)
+        delay = 17 + 6 + 12 + 12 + q / cap[i] * 1000
+        pkts = int(rate * 1e6 / fps / 8 / 1200) + 1
+        blocks = math.ceil(pkts / 8)
+        pb = binom_tail(n_fec, 8, loss[i])
+        ok = (rng.random() &gt; 1 - (1 - pb) ** blocks) and delay &lt; 250 and not overflow
+        lat.append(delay)
+        delivered.append(ok)
+        rates.append(on_air)
+    d = np.array(delivered, float)
+    fps_series = np.convolve(np.pad(d, fps // 2, mode=&quot;edge&quot;), np.ones(fps), mode=&quot;same&quot;)[fps // 2:-(fps // 2)]
+    return np.array(rates), np.array(lat), fps_series
+
+r_fix, l_fix, f_fix = run(False)
+r_ad, l_ad, f_ad = run(True)
+fig, axs = plt.subplots(3, 1, figsize=(8.0, 7.0), sharex=True)
+for a in axs:
+    a.axvspan(55, 72, color=RED, alpha=0.08)
+    a.axvspan(118, 131, color=ORANGE, alpha=0.1)
+axs[0].plot(t, cap, color=NAVY, lw=1.5, label=&quot;Link capacity&quot;)
+axs[0].plot(t, r_fix, color=RED, lw=1.2, label=&quot;Fixed: on-air rate (10 Mb/s video, FEC 8/12)&quot;)
+axs[0].plot(t, r_ad, color=TEAL, lw=1.2, label=&quot;Adaptive + 50 ms TX queue: on-air rate&quot;)
+axs[0].set_ylabel(&quot;Mb/s&quot;)
+axs[0].set_title(&quot;Simulated 180 s flight: multipath fade (55-72 s) and interference (118-131 s)&quot;)
+axs[0].legend(fontsize=7.5, loc=&quot;upper right&quot;)
+axs[1].semilogy(t, l_fix, color=RED, lw=1, label=&quot;Fixed bitrate&quot;)
+axs[1].semilogy(t, l_ad, color=TEAL, lw=1, label=&quot;Adaptive&quot;)
+axs[1].set_ylabel(&quot;Glass-to-glass (ms)&quot;)
+axs[1].legend(fontsize=7.5, loc=&quot;upper left&quot;)
+axs[2].plot(t, f_fix, color=RED, lw=1, label=f&quot;Fixed: {f_fix.mean():.1f} fps avg&quot;)
+axs[2].plot(t, f_ad, color=TEAL, lw=1, label=f&quot;Adaptive: {f_ad.mean():.1f} fps avg&quot;)
+axs[2].set_ylabel(&quot;Good frames / s&quot;)
+axs[2].set_xlabel(&quot;Time (s)&quot;)
+axs[2].set_ylim(0, 65)
+axs[2].legend(fontsize=7.5, loc=&quot;lower left&quot;)
+save(fig, &quot;fig15_adaptive_sim.png&quot;)
+SIM = {&quot;fix_fps&quot;: f_fix.mean(), &quot;ad_fps&quot;: f_ad.mean(),
+       &quot;fix_p95&quot;: np.percentile(l_fix, 95), &quot;ad_p95&quot;: np.percentile(l_ad, 95),
+       &quot;fix_fade_fps&quot;: f_fix[fade].mean(), &quot;ad_fade_fps&quot;: f_ad[fade].mean()}
+
+# Fig 16: latency CDF Monte Carlo
+N = 20000
+def mc(parts):
+    return sum(parts)
+cur_l = mc([rng.uniform(17, 33, N), rng.normal(15, 4, N).clip(5), rng.normal(20, 5, N).clip(8),
+            rng.exponential(45, N) + 15, rng.normal(40, 12, N).clip(15), rng.uniform(0, 16.7, N)])
+pi_l = mc([rng.uniform(8, 17, N), rng.normal(25, 6, N).clip(10), rng.normal(100, 25, N).clip(50),
+           rng.exponential(90, N) + 10, rng.normal(100, 30, N).clip(40), rng.uniform(0, 16.7, N)])
+pr_l = mc([rng.uniform(8, 17, N), rng.normal(6, 1, N).clip(3), rng.normal(3, 0.5, N).clip(1.5),
+           rng.exponential(2, N) + 3, rng.normal(12, 3, N).clip(6), rng.uniform(0, 16.7, N)])
+fig, ax = plt.subplots(figsize=(7.0, 3.6))
+for arr, lab, c in [(pr_l, &quot;Proposed (K26 VCU + FEC)&quot;, TEAL), (cur_l, &quot;Current tri-modal MJPEG&quot;, ORANGE), (pi_l, &quot;Pi 5 software encode&quot;, RED)]:
+    s = np.sort(arr)
+    ax.plot(s, np.linspace(0, 1, s.size), color=c, lw=2, label=f&quot;{lab}: p50 {np.median(arr):.0f} / p95 {np.percentile(arr, 95):.0f} ms&quot;)
+ax.set_xscale(&quot;log&quot;)
+ax.set_xlabel(&quot;Glass-to-glass latency (ms, log)&quot;)
+ax.set_ylabel(&quot;Cumulative probability&quot;)
+ax.set_title(&quot;Projected latency distribution (Monte Carlo, 20 000 frames)&quot;)
+ax.legend(fontsize=7.5, loc=&quot;lower right&quot;)
+save(fig, &quot;fig16_latency_cdf.png&quot;)
+MC = {k: (np.median(v), np.percentile(v, 95)) for k, v in [(&quot;cur&quot;, cur_l), (&quot;pi&quot;, pi_l), (&quot;pr&quot;, pr_l)]}
+
+# Fig 17: frame rate &amp; resolution comparison
+fig, ax = plt.subplots(figsize=(7.5, 3.4))
+labels = [&quot;Current web\nstream&quot;, &quot;Proposed EO\n(AR1335)&quot;, &quot;Proposed EO\n(IMX219 720p)&quot;, &quot;Proposed\nthermal&quot;]
+fpsv = [25, 30, 60, 60]
+pix = [640 * 360, 1920 * 1080, 1280 * 720, 640 * 512]
+bars = ax.bar(labels, fpsv, color=[GREY, BLUE, BLUE, ORANGE])
+for b, p, fv in zip(bars, pix, fpsv):
+    ax.text(b.get_x() + b.get_width() / 2, fv + 1.5, f&quot;{fv} fps\n{p/1e6:.2f} MP\n{p*fv/1e6:.0f} MP/s&quot;, ha=&quot;center&quot;, fontsize=8)
+ax.set_ylim(0, 85)
+ax.set_ylabel(&quot;Frames per second at GCS&quot;)
+ax.set_title(&quot;Delivered frame rate and pixel throughput&quot;)
+save(fig, &quot;fig17_framerate.png&quot;)
+
+# Fig 18: bitrate required by codec
+res_l = [&quot;640x360@30&quot;, &quot;1280x720@60&quot;, &quot;1920x1080@30&quot;, &quot;1920x1080@60&quot;]
+pxs = np.array([640 * 360 * 30, 1280 * 720 * 60, 1920 * 1080 * 30, 1920 * 1080 * 60])
+bpp = {&quot;MJPEG (~1.0 bpp)&quot;: 1.0, &quot;H.264 low-latency (~0.07 bpp)&quot;: 0.07, &quot;H.265 low-latency (~0.045 bpp)&quot;: 0.045}
+fig, ax = plt.subplots(figsize=(7.5, 3.4))
+w = 0.26
+for i, (k, v) in enumerate(bpp.items()):
+    vals = pxs * v / 1e6
+    ax.bar(np.arange(4) + (i - 1) * w, vals, w, label=k, color=[RED, BLUE, TEAL][i])
+ax.set_yscale(&quot;log&quot;)
+ax.set_xticks(np.arange(4), res_l)
+ax.set_ylabel(&quot;Bitrate (Mb/s, log)&quot;)
+ax.axhline(13, color=GREY, ls=&quot;--&quot;, lw=1)
+ax.text(3.45, 14.5, &quot;MCS1 PHY rate ~13 Mb/s&quot;, ha=&quot;right&quot;, color=GREY, fontsize=8)
+ax.set_title(&quot;Approximate bitrate needed (moderate-motion aerial scene)&quot;)
+ax.legend(fontsize=8)
+save(fig, &quot;fig18_bitrate_codec.png&quot;)
+
+# Fig 19: temperature operating ranges
+items = [(&quot;K26 SOM C-grade (KV260 kit)&quot;, 0, 85, RED), (&quot;K26 SOM I-grade&quot;, -40, 100, TEAL),
+         (&quot;Raspberry Pi 5 board (ambient)&quot;, 0, 50, RED), (&quot;Raspberry Pi CM5 (ambient)&quot;, -20, 85, ORANGE),
+         (&quot;FLIR Boson 640&quot;, -40, 80, TEAL), (&quot;LiPo discharge (typ.)&quot;, -20, 60, ORANGE),
+         (&quot;Mission envelope (target)&quot;, -30, 55, NAVY)]
+fig, ax = plt.subplots(figsize=(7.5, 3.4))
+for i, (n, lo, hi, c) in enumerate(items):
+    ax.barh(i, hi - lo, left=lo, color=c, alpha=0.8 if n.startswith(&quot;Mission&quot;) else 0.6)
+    ax.text(hi + 1.5, i, f&quot;{lo}..{hi} °C&quot;, va=&quot;center&quot;, fontsize=8)
+ax.axvspan(-30, 55, color=NAVY, alpha=0.06)
+ax.set_yticks(range(len(items)), [i[0] for i in items])
+ax.invert_yaxis()
+ax.set_xlim(-50, 120)
+ax.set_xlabel(&quot;Temperature (°C)  -  K26 values are junction (Tj); verify all against current datasheets&quot;)
+ax.set_title(&quot;Operating temperature ranges vs mission envelope&quot;)
+save(fig, &quot;fig19_temperature.png&quot;)
+
+# Fig 20: Gantt
+tasks = [(&quot;Baseline measurements&quot;, 0, 1), (&quot;HLS fusion IP + cosim&quot;, 1, 3), (&quot;Vivado integration (VCU, reader)&quot;, 2, 4),
+         (&quot;Timing / BRAM closure&quot;, 5, 2), (&quot;Overlay + PetaLinux/Ubuntu image&quot;, 6, 1), (&quot;GStreamer VCU + WFB-ng&quot;, 5, 3),
+         (&quot;Pi 5 link-adaptation controller&quot;, 6, 3), (&quot;Bench V&amp;V (latency, loss injection)&quot;, 8, 2),
+         (&quot;Enclosure, thermal design&quot;, 4, 5), (&quot;Environmental tests&quot;, 10, 2), (&quot;Field trials + tuning&quot;, 12, 3)]
+fig, ax = plt.subplots(figsize=(8.0, 3.8))
+for i, (n, s, du) in enumerate(tasks):
+    ax.barh(i, du, left=s, color=[BLUE, TEAL, TEAL, ORANGE, BLUE, TEAL, &quot;#6b4fa0&quot;, NAVY, GREY, RED, GREEN][i])
+ax.set_yticks(range(len(tasks)), [x[0] for x in tasks])
+ax.invert_yaxis()
+ax.set_xlabel(&quot;Week&quot;)
+ax.set_xticks(range(0, 16))
+ax.set_title(&quot;Indicative development plan (~15 weeks, 1-2 engineers)&quot;)
+save(fig, &quot;fig20_gantt.png&quot;)
+
+# Fig 21: risk matrix
+risks = [(&quot;R1 BRAM shortfall&quot;, 3, 3), (&quot;R2 HP-port bandwidth&quot;, 2, 4), (&quot;R3 KV260 C-grade temp&quot;, 4, 4),
+         (&quot;R4 Multipath over water&quot;, 4, 3), (&quot;R5 USB3 2.4 GHz EMI&quot;, 3, 2), (&quot;R6 Boson ITAR/EAR&quot;, 3, 4),
+         (&quot;R7 RF power regulation&quot;, 3, 3), (&quot;R8 Link security&quot;, 2, 4), (&quot;R9 Cold battery sag&quot;, 3, 4)]
+fig, ax = plt.subplots(figsize=(4.8, 4.2))
+grid = np.add.outer(np.arange(1, 6), np.arange(1, 6))
+ax.imshow(grid, origin=&quot;lower&quot;, cmap=&quot;RdYlGn_r&quot;, alpha=0.55, extent=(0.5, 5.5, 0.5, 5.5))
+cells = {}
+for n, li, im in risks:
+    cells.setdefault((li, im), []).append(n.split()[0])
+for (li, im), ids in cells.items():
+    ax.text(im, li, &quot;\n&quot;.join(ids), ha=&quot;center&quot;, va=&quot;center&quot;, fontsize=10, fontweight=&quot;bold&quot;)
+ax.set_xlabel(&quot;Impact (1-5)&quot;)
+ax.set_ylabel(&quot;Likelihood before mitigation (1-5)&quot;)
+ax.set_xticks(range(1, 6))
+ax.set_yticks(range(1, 6))
+ax.grid(False)
+ax.set_title(&quot;Risk matrix (pre-mitigation)&quot;)
+save(fig, &quot;fig21_risk_matrix.png&quot;)
+
+# Fig 22: measured fusion C-sim output
+ppm = HERE.parent / &quot;fpga&quot; / &quot;hls&quot; / &quot;fused.ppm&quot;
+if ppm.exists():
+    raw = ppm.read_bytes()
+    parts = raw.split(b&quot;\n&quot;, 3)
+    w_, h_ = map(int, parts[1].split())
+    img = np.frombuffer(parts[3], np.uint8).reshape(h_, w_, 3)
+    fig, ax = plt.subplots(figsize=(5.0, 3.9))
+    ax.imshow(img)
+    ax.set_title(&quot;fusion_top C-simulation output (measured)&quot;)
+    ax.set_xlabel(&quot;Visible grey ramp + thermal hot spot blended at alpha=192, threshold=180&quot;)
+    ax.grid(False)
+    ax.set_xticks([])
+    ax.set_yticks([])
+    save(fig, &quot;fig22_fusion_csim.png&quot;)
+
+with open(OUT / &quot;model_results.txt&quot;, &quot;w&quot;) as fh:
+    fh.write(f&quot;pkts_per_frame={pkts_per_frame} blocks={blocks}\n&quot;)
+    for k, v in SIM.items():
+        fh.write(f&quot;sim_{k}={v:.2f}\n&quot;)
+    for k, (a, b) in MC.items():
+        fh.write(f&quot;mc_{k}_p50={a:.1f} mc_{k}_p95={b:.1f}\n&quot;)
+print(open(OUT / &quot;model_results.txt&quot;).read())
+print(&quot;figures:&quot;, len(os.listdir(OUT)))
+</code></pre>
+<h3 class="file" id="docsbuild_reportpy"><code>docs/build_report.py</code></h3>
+<pre><code class="language-python">#!/usr/bin/env python3
+&quot;&quot;&quot;Build report.pdf (WeasyPrint) and report.docx (pandoc) from report.md.&quot;&quot;&quot;
+import re
+import subprocess
+from datetime import date
+from pathlib import Path
+
+import markdown
+from weasyprint import HTML
+
+HERE = Path(__file__).resolve().parent
+TITLE = &quot;Low-Latency Fused EO/Thermal Video Downlink&quot;
+SUBTITLE = &quot;Kria K26 (KV260) + Raspberry Pi 5 — Design, Environmental Analysis, Build Process and Expected Results&quot;
+VERSION = &quot;1.0 (Draft for review)&quot;
+DATE = date(2026, 12, 8).strftime(&quot;%d %B %Y&quot;)
+
+CSS = &quot;&quot;&quot;
+@page { size: A4; margin: 20mm 17mm 20mm 17mm;
+  @bottom-left { content: &quot;%(title)s  |  v%(version)s&quot;; font-size: 7.5pt; color: #8a8f98; }
+  @bottom-right { content: &quot;Page &quot; counter(page) &quot; of &quot; counter(pages); font-size: 7.5pt; color: #8a8f98; } }
+@page cover { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
+body { font-family: &quot;DejaVu Sans&quot;, sans-serif; font-size: 9.3pt; line-height: 1.45; color: #1d2733; }
+.cover { page: cover; height: 297mm; background: linear-gradient(160deg, #1f3b5c 0%%, #2f6fb0 70%%, #1b9e8f 100%%);
+  color: white; padding: 55mm 20mm 0 20mm; box-sizing: border-box; page-break-after: always; }
+.cover .tag { letter-spacing: 3px; font-size: 9pt; opacity: .85; text-transform: uppercase; }
+.cover h1 { font-size: 27pt; line-height: 1.15; margin: 8mm 0 5mm 0; border: none; color: white; page-break-before: avoid; }
+.cover .sub { font-size: 12.5pt; opacity: .95; max-width: 150mm; }
+.cover table { margin-top: 45mm; color: white; border: none; width: 120mm; }
+.cover td { border: none; border-bottom: 1px solid rgba(255,255,255,.3); padding: 2.2mm 0; background: none !important; }
+.cover td:first-child { opacity: .75; width: 40mm; }
+.toc { page-break-after: always; }
+.toc h2 { border: none; }
+.toc ul { list-style: none; padding-left: 0; } .toc ul ul { padding-left: 6mm; }
+.toc li { margin: 1.2mm 0; } .toc a { color: #1d2733; text-decoration: none; }
+.toc &gt; ul &gt; li &gt; a { font-weight: bold; }
+.toc a::after { content: leader('.') target-counter(attr(href), page); color: #8a8f98; }
+h1 { font-size: 16pt; color: #1f3b5c; border-bottom: 2px solid #1b9e8f; padding-bottom: 2mm; margin-top: 0; page-break-before: always; }
+h2 { font-size: 12pt; color: #2f6fb0; margin-top: 6mm; page-break-after: avoid; }
+h3 { font-size: 10.5pt; color: #1f3b5c; page-break-after: avoid; }
+p, li { text-align: justify; }
+table { border-collapse: collapse; width: 100%%; margin: 3mm 0 4mm 0; font-size: 8.2pt; page-break-inside: auto; }
+th { background: #1f3b5c; color: white; text-align: left; padding: 1.6mm 2mm; }
+td { border-bottom: 1px solid #dde3ea; padding: 1.4mm 2mm; vertical-align: top; }
+tr:nth-child(even) td { background: #f5f8fb; }
+tr { page-break-inside: avoid; }
+figure { margin: 4mm 0 5mm 0; text-align: center; page-break-inside: avoid; }
+figure img { max-width: 100%%; max-height: 120mm; }
+figcaption { font-size: 8pt; color: #5a6573; font-style: italic; margin-top: 1.5mm; }
+blockquote { border-left: 4px solid #e0782b; background: #fff6ee; margin: 4mm 0; padding: 2mm 4mm; }
+pre { background: #f4f6f9; border: 1px solid #dde3ea; border-left: 3px solid #2f6fb0; padding: 2mm 3mm; font-size: 6.8pt; line-height: 1.3; white-space: pre-wrap; word-wrap: break-word; }
+pre code { background: none; padding: 0; font-size: 6.8pt; }
+h3.file { font-family: &quot;DejaVu Sans Mono&quot;, monospace; font-size: 9pt; color: #1b9e8f; margin-top: 5mm; }
+code { font-family: &quot;DejaVu Sans Mono&quot;, monospace; font-size: 8pt; background: #eef2f6; padding: 0 1mm; border-radius: 2px; }
+hr { display: none; }
+&quot;&quot;&quot;
+
+
+def md_to_html(md_text):
+    md = markdown.Markdown(extensions=[&quot;tables&quot;, &quot;toc&quot;, &quot;sane_lists&quot;, &quot;fenced_code&quot;, &quot;attr_list&quot;],
+                           extension_configs={&quot;toc&quot;: {&quot;toc_depth&quot;: &quot;1-2&quot;}})
+    body = md.convert(md_text)
+    body = re.sub(r'&lt;p&gt;&lt;img alt=&quot;([^&quot;]*)&quot; src=&quot;([^&quot;]*)&quot;\s*/?&gt;&lt;/p&gt;',
+                  r'&lt;figure&gt;&lt;img src=&quot;\2&quot; alt=&quot;\1&quot;/&gt;&lt;figcaption&gt;\1&lt;/figcaption&gt;&lt;/figure&gt;', body)
+    return body, md.toc
+
+
+ROOT = HERE.parent
+LISTINGS = [
+    (&quot;HLS fusion kernel&quot;, [&quot;fpga/hls/fusion.h&quot;, &quot;fpga/hls/fusion.cpp&quot;, &quot;fpga/hls/fusion_tb.cpp&quot;,
+                           &quot;fpga/hls/hls_shim.h&quot;, &quot;fpga/hls/Makefile&quot;, &quot;fpga/hls/run_hls.tcl&quot;]),
+    (&quot;Air side (Kria K26 / Raspberry Pi 5)&quot;, [&quot;kria/stream_tx.sh&quot;, &quot;rpi5/mavlink-router.conf&quot;]),
+    (&quot;Ground Control Station&quot;, [&quot;ground/stream_rx.sh&quot;, &quot;tools/link_monitor.py&quot;]),
+    (&quot;Documentation tooling&quot;, [&quot;docs/make_figures.py&quot;, &quot;docs/build_report.py&quot;]),
+]
+LANG = {&quot;.h&quot;: &quot;cpp&quot;, &quot;.cpp&quot;: &quot;cpp&quot;, &quot;.sh&quot;: &quot;bash&quot;, &quot;.py&quot;: &quot;python&quot;, &quot;.tcl&quot;: &quot;tcl&quot;, &quot;.conf&quot;: &quot;ini&quot;}
+
+
+def appendices():
+    out = [&quot;\n\n# Appendix D – Raw Model Outputs\n&quot;,
+           &quot;Verbatim output of `docs/make_figures.py` (file `docs/figures/model_results.txt`). &quot;
+           &quot;All values are *projected* from the models in Appendix A unless stated as measured in §11.1.\n&quot;,
+           &quot;```text\n&quot; + (HERE / &quot;figures/model_results.txt&quot;).read_text() + &quot;\n```\n&quot;]
+    readme = (ROOT / &quot;README.md&quot;).read_text()
+    readme = re.sub(r&quot;^(#+)&quot;, lambda m: &quot;##&quot; + m.group(1)[1:] if len(m.group(1)) == 1 else &quot;###&quot;, readme, flags=re.M)
+    out += [&quot;\n# Appendix E – Repository README and Quick Start\n&quot;, readme, &quot;\n&quot;]
+    out += [&quot;\n# Appendix F – Prototype Source Code Listings\n&quot;,
+            &quot;Complete source of the prototype referenced in §5–§10. Verified on the bench: HLS C-simulation &quot;
+            &quot;passes (`make -C fpga/hls test`), shell scripts are shellcheck-clean, and the software-encode loopback &quot;
+            &quot;(`stream_tx.sh --sw --test` → `stream_rx.sh`) decodes H.264/H.265 end to end.\n&quot;]
+    for group, files in LISTINGS:
+        out.append(f&quot;\n## {group}\n&quot;)
+        for f in files:
+            lang = LANG.get(Path(f).suffix, &quot;makefile&quot; if f.endswith(&quot;Makefile&quot;) else &quot;text&quot;)
+            out.append(f&quot;\n### `{f}` {{: .file }}\n\n```{lang}\n{(ROOT / f).read_text().rstrip()}\n```\n&quot;)
+    return &quot;&quot;.join(out)
+
+
+def main():
+    src = (HERE / &quot;report.md&quot;).read_text(encoding=&quot;utf-8&quot;) + appendices()
+    (HERE / &quot;report_full.md&quot;).write_text(src, encoding=&quot;utf-8&quot;)
+    body, toc = md_to_html(src)
+    cover = f&quot;&quot;&quot;&lt;div class=&quot;cover&quot;&gt;&lt;div class=&quot;tag&quot;&gt;Technical Design Report&lt;/div&gt;&lt;h1 id=&quot;cover&quot;&gt;{TITLE}&lt;/h1&gt;
+&lt;div class=&quot;sub&quot;&gt;{SUBTITLE}&lt;/div&gt;&lt;table&gt;
+&lt;tr&gt;&lt;td&gt;Document&lt;/td&gt;&lt;td&gt;TDR-EOIR-LINK-001&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;Version&lt;/td&gt;&lt;td&gt;{VERSION}&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Date&lt;/td&gt;&lt;td&gt;{DATE}&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;Platform&lt;/td&gt;&lt;td&gt;AMD Kria K26 SOM / KV260, Raspberry Pi 5 / CM5&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Classification&lt;/td&gt;&lt;td&gt;Internal — Engineering&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/div&gt;&quot;&quot;&quot;
+    toc_html = f'&lt;div class=&quot;toc&quot;&gt;&lt;h2&gt;Contents&lt;/h2&gt;{toc}&lt;/div&gt;'
+    html = f&quot;&quot;&quot;&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;title&gt;{TITLE}&lt;/title&gt;
+&lt;style&gt;{CSS % {&quot;title&quot;: TITLE, &quot;version&quot;: VERSION}}&lt;/style&gt;&lt;/head&gt;&lt;body&gt;{cover}{toc_html}{body}&lt;/body&gt;&lt;/html&gt;&quot;&quot;&quot;
+    (HERE / &quot;report.html&quot;).write_text(html, encoding=&quot;utf-8&quot;)
+    HTML(string=html, base_url=str(HERE)).write_pdf(HERE / &quot;report.pdf&quot;)
+
+    subprocess.run([&quot;pandoc&quot;, &quot;report_full.md&quot;, &quot;-o&quot;, &quot;report.docx&quot;, &quot;--toc&quot;, &quot;--toc-depth=2&quot;,
+                    &quot;--resource-path&quot;, str(HERE),
+                    &quot;-M&quot;, f&quot;title={TITLE}&quot;, &quot;-M&quot;, f&quot;subtitle={SUBTITLE}&quot;,
+                    &quot;-M&quot;, f&quot;date={DATE}&quot;, &quot;-M&quot;, f&quot;author=Version {VERSION}&quot;],
+                   cwd=HERE, check=True)
+    print(&quot;built report.pdf, report.docx, report.html&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre></body></html>

@@ -1,0 +1,10 @@
+pkts_per_frame=14 blocks=2
+sim_fix_fps=33.70
+sim_ad_fps=59.76
+sim_fix_p95=1030.31
+sim_ad_p95=47.00
+sim_fix_fade_fps=0.85
+sim_ad_fade_fps=58.95
+mc_cur_p50=157.0 mc_cur_p95=261.1
+mc_pi_p50=325.9 mc_pi_p95=530.8
+mc_pr_p50=46.8 mc_pr_p95=57.9

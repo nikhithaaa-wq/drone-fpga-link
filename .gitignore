@@ -1,0 +1,4 @@
+*.o
+fpga/hls/fusion_tb
+fpga/hls/build/
+__pycache__/
